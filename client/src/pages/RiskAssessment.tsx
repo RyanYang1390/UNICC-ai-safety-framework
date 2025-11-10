@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import RiskBadge from "@/components/RiskBadge";
+import ComplianceIndicator from "@/components/ComplianceIndicator";
 import {
   Select,
   SelectContent,
@@ -11,106 +10,324 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ShieldCheck, Scale, Eye, Lock, Cpu, UserCheck, FileCheck } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Scale, Eye, Lock, Cpu, UserCheck, FileCheck, ShieldCheck } from "lucide-react";
 
-const trustworthyAICharacteristics = [
-  { name: "Fairness", icon: Scale, key: "fairness" as const },
-  { name: "Transparency", icon: Eye, key: "transparency" as const },
-  { name: "Accountability", icon: UserCheck, key: "accountability" as const },
-  { name: "Robustness", icon: ShieldCheck, key: "robustness" as const },
-  { name: "Security", icon: Lock, key: "security" as const },
-  { name: "Privacy", icon: FileCheck, key: "privacy" as const },
-  { name: "Explainability", icon: Cpu, key: "explainability" as const },
+type Framework = "un-framework" | "eu-ai-act" | "nist-ai-rmf";
+type ComplianceStatus = "pass" | "review" | "fail";
+type RiskTier = "tier-1" | "tier-2" | "tier-3" | "tier-4";
+
+interface SafetyPrinciple {
+  name: string;
+  code: string;
+  description: string;
+  icon: React.ElementType;
+  status: ComplianceStatus;
+}
+
+const unFrameworkPrinciples: SafetyPrinciple[] = [
+  {
+    name: "Fairness",
+    code: "F1",
+    description: "Tested under demographic parity and equal opportunity metrics",
+    icon: Scale,
+    status: "pass",
+  },
+  {
+    name: "Transparency",
+    code: "T1",
+    description: "Clear documentation of purpose, capabilities, and limitations",
+    icon: Eye,
+    status: "pass",
+  },
+  {
+    name: "Accountability",
+    code: "A1",
+    description: "Defined roles and responsibilities throughout system lifecycle",
+    icon: UserCheck,
+    status: "review",
+  },
+  {
+    name: "Robustness",
+    code: "R1",
+    description: "Validated performance under expected and adversarial conditions",
+    icon: ShieldCheck,
+    status: "pass",
+  },
+  {
+    name: "Security",
+    code: "S1",
+    description: "Protected against unauthorized access and manipulation",
+    icon: Lock,
+    status: "pass",
+  },
+  {
+    name: "Privacy",
+    code: "P1",
+    description: "Data minimization and purpose limitation enforced",
+    icon: FileCheck,
+    status: "review",
+  },
+  {
+    name: "Explainability",
+    code: "E1",
+    description: "Mechanisms exist to explain system outputs to stakeholders",
+    icon: Cpu,
+    status: "pass",
+  },
 ];
 
-type ScoreKey = "fairness" | "transparency" | "accountability" | "robustness" | "security" | "privacy" | "explainability";
+const euAIActRequirements: SafetyPrinciple[] = [
+  {
+    name: "Risk Management System",
+    code: "EU-1",
+    description: "Continuous risk identification, assessment, and mitigation",
+    icon: ShieldCheck,
+    status: "pass",
+  },
+  {
+    name: "Data Governance",
+    code: "EU-2",
+    description: "Training, validation, and testing datasets are appropriate and representative",
+    icon: FileCheck,
+    status: "pass",
+  },
+  {
+    name: "Technical Documentation",
+    code: "EU-3",
+    description: "Comprehensive documentation enabling conformity assessment",
+    icon: FileCheck,
+    status: "review",
+  },
+  {
+    name: "Record-Keeping",
+    code: "EU-4",
+    description: "Automatic logging of events for traceability",
+    icon: FileCheck,
+    status: "pass",
+  },
+  {
+    name: "Transparency Requirements",
+    code: "EU-5",
+    description: "Clear information provision to deployers and users",
+    icon: Eye,
+    status: "pass",
+  },
+  {
+    name: "Human Oversight",
+    code: "EU-6",
+    description: "Effective human oversight measures during system use",
+    icon: UserCheck,
+    status: "pass",
+  },
+  {
+    name: "Accuracy & Robustness",
+    code: "EU-7",
+    description: "System achieves appropriate accuracy and resilience levels",
+    icon: ShieldCheck,
+    status: "review",
+  },
+];
+
+const nistAIRMFPhases: SafetyPrinciple[] = [
+  {
+    name: "Govern",
+    code: "NIST-G",
+    description: "Organizational AI governance structure and policies established",
+    icon: UserCheck,
+    status: "pass",
+  },
+  {
+    name: "Map",
+    code: "NIST-M",
+    description: "AI system context, risks, and impacts documented",
+    icon: FileCheck,
+    status: "pass",
+  },
+  {
+    name: "Measure",
+    code: "NIST-ME",
+    description: "AI risks quantified and analyzed using appropriate methods",
+    icon: Scale,
+    status: "review",
+  },
+  {
+    name: "Manage",
+    code: "NIST-MA",
+    description: "Risk treatment and monitoring controls implemented",
+    icon: ShieldCheck,
+    status: "pass",
+  },
+];
 
 export default function RiskAssessment() {
   const [selectedSystem, setSelectedSystem] = useState<string>("");
-  const [scores, setScores] = useState<Record<ScoreKey, number>>({
-    fairness: 75,
-    transparency: 82,
-    accountability: 68,
-    robustness: 90,
-    security: 85,
-    privacy: 78,
-    explainability: 70,
-  });
+  const [framework, setFramework] = useState<Framework>("un-framework");
+  const [riskTier, setRiskTier] = useState<RiskTier>("tier-2");
+  const [principles, setPrinciples] = useState<SafetyPrinciple[]>(unFrameworkPrinciples);
 
-  const averageScore = Math.round(
-    Object.values(scores).reduce((a, b) => a + b, 0) / Object.values(scores).length
-  );
-
-  const getRiskLevel = (score: number): "high-risk" | "limited-risk" | "minimal-risk" => {
-    if (score < 60) return "high-risk";
-    if (score < 80) return "limited-risk";
-    return "minimal-risk";
+  const handleFrameworkChange = (value: Framework) => {
+    setFramework(value);
+    if (value === "un-framework") {
+      setPrinciples(unFrameworkPrinciples);
+    } else if (value === "eu-ai-act") {
+      setPrinciples(euAIActRequirements);
+    } else if (value === "nist-ai-rmf") {
+      setPrinciples(nistAIRMFPhases);
+    }
   };
 
-  const updateScore = (key: ScoreKey, value: number[]) => {
-    setScores({ ...scores, [key]: value[0] });
+  const togglePrincipleStatus = (index: number) => {
+    setPrinciples(
+      principles.map((p, i) => {
+        if (i === index) {
+          const statuses: ComplianceStatus[] = ["pass", "review", "fail"];
+          const currentIndex = statuses.indexOf(p.status);
+          const nextStatus = statuses[(currentIndex + 1) % statuses.length];
+          return { ...p, status: nextStatus };
+        }
+        return p;
+      })
+    );
+  };
+
+  const getReportTitle = () => {
+    switch (framework) {
+      case "un-framework":
+        return "UNICC AI Safety Case Report";
+      case "eu-ai-act":
+        return "Declaration of Conformity";
+      case "nist-ai-rmf":
+        return "RMF Assessment Summary";
+    }
+  };
+
+  const getTierGuidance = (tier: RiskTier) => {
+    switch (tier) {
+      case "tier-1":
+        return "Minimal oversight required. Basic documentation and periodic review.";
+      case "tier-2":
+        return "Requires Core Safety Benchmark testing and ASRB review before deployment.";
+      case "tier-3":
+        return "Requires Core + Adversarial Resilience Testing and full ASRB approval.";
+      case "tier-4":
+        return "Development or deployment PROHIBITED. System poses unacceptable risk.";
+    }
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold" data-testid="text-risk-assessment-title">Risk Assessment</h1>
+        <h1 className="text-3xl font-semibold" data-testid="text-risk-assessment-title">
+          Risk Assessment
+        </h1>
         <p className="text-muted-foreground mt-1">
-          Evaluate AI systems against NIST Trustworthy AI characteristics
+          Evaluate AI systems using tier-based qualitative risk classification
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Select AI System</CardTitle>
-          <CardDescription>Choose a system to assess or continue an existing assessment</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Select value={selectedSystem} onValueChange={setSelectedSystem}>
-            <SelectTrigger data-testid="select-system">
-              <SelectValue placeholder="Select an AI system..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="sys-001">Refugee Aid Distribution AI (UNHCR)</SelectItem>
-              <SelectItem value="sys-002">Climate Impact Predictor (UNEP)</SelectItem>
-              <SelectItem value="sys-003">Document Translation Bot (UNICC)</SelectItem>
-              <SelectItem value="sys-004">Peacekeeping Resource Allocator (DPKO)</SelectItem>
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Select AI System</CardTitle>
+            <CardDescription>Choose a system to assess</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Select value={selectedSystem} onValueChange={setSelectedSystem}>
+              <SelectTrigger data-testid="select-system">
+                <SelectValue placeholder="Select an AI system..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sys-001">Refugee Aid Distribution AI (UNHCR)</SelectItem>
+                <SelectItem value="sys-002">Climate Impact Predictor (UNEP)</SelectItem>
+                <SelectItem value="sys-003">Document Translation Bot (UNICC)</SelectItem>
+                <SelectItem value="sys-004">Peacekeeping Resource Allocator (DPKO)</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Assessment Framework</CardTitle>
+            <CardDescription>Select evaluation methodology</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Select value={framework} onValueChange={handleFrameworkChange}>
+              <SelectTrigger data-testid="select-framework">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="un-framework">UN Framework (Tier-Based)</SelectItem>
+                <SelectItem value="eu-ai-act">EU AI Act (High-Risk Compliance)</SelectItem>
+                <SelectItem value="nist-ai-rmf">NIST AI RMF (Process Phases)</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Trustworthy AI Characteristics Assessment</CardTitle>
+              <CardTitle>
+                {framework === "un-framework" && "Core Safety Benchmarks"}
+                {framework === "eu-ai-act" && "EU AI Act Compliance Checklist"}
+                {framework === "nist-ai-rmf" && "NIST AI RMF Process Phases"}
+              </CardTitle>
               <CardDescription>
-                Evaluate each characteristic on a scale of 0-100 based on testing and documentation
+                {framework === "un-framework" &&
+                  "Evaluate compliance with UN Safety Testing Framework principles"}
+                {framework === "eu-ai-act" &&
+                  "High-Risk AI System requirements per Annex III"}
+                {framework === "nist-ai-rmf" &&
+                  "Govern → Map → Measure → Manage lifecycle phases"}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {trustworthyAICharacteristics.map(({ name, icon: Icon, key }) => (
-                <div key={name} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">{name}</span>
-                    </div>
-                    <span className="text-sm font-semibold tabular-nums" data-testid={`text-score-${key}`}>
-                      {scores[key]}/100
-                    </span>
-                  </div>
-                  <Slider
-                    value={[scores[key]]}
-                    onValueChange={(value) => updateScore(key, value)}
-                    max={100}
-                    step={1}
-                    data-testid={`slider-${key}`}
-                  />
-                  <Progress value={scores[key]} className="h-2" />
-                </div>
-              ))}
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Principle</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {principles.map((principle, index) => (
+                    <TableRow key={principle.code}>
+                      <TableCell className="font-mono text-sm">{principle.code}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <principle.icon className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-medium">{principle.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {principle.description}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <button
+                          onClick={() => togglePrincipleStatus(index)}
+                          className="inline-block"
+                          data-testid={`button-toggle-${principle.code}`}
+                        >
+                          <ComplianceIndicator status={principle.status} />
+                        </button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
 
@@ -127,31 +344,41 @@ export default function RiskAssessment() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Overall Risk Classification</CardTitle>
-              <CardDescription>Based on assessment scores</CardDescription>
+              <CardTitle>Risk Tier Classification</CardTitle>
+              <CardDescription>
+                Based on Domain of Application × Critical Capability Level
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-center py-6">
-                <div className="text-center space-y-4">
-                  <div className="text-5xl font-bold tabular-nums" data-testid="text-average-score">
-                    {averageScore}
-                  </div>
-                  <div className="text-sm text-muted-foreground">Average Score</div>
-                  <RiskBadge riskLevel={getRiskLevel(averageScore)} />
-                </div>
+              <div>
+                <label className="text-sm font-medium mb-2 block">Assigned Tier</label>
+                <Select value={riskTier} onValueChange={(v) => setRiskTier(v as RiskTier)}>
+                  <SelectTrigger data-testid="select-tier">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
+                    <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
+                    <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
+                    <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex justify-center py-4">
+                <RiskBadge riskTier={riskTier} />
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Compliance Level:</span>
-                  <span className="font-medium">ISO 42001</span>
-                </div>
-                <div className="flex justify-between">
                   <span className="text-muted-foreground">Framework:</span>
-                  <span className="font-medium">NIST AI RMF</span>
+                  <span className="font-medium">
+                    {framework === "un-framework" && "UN Framework"}
+                    {framework === "eu-ai-act" && "EU AI Act"}
+                    {framework === "nist-ai-rmf" && "NIST AI RMF"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Regulation:</span>
-                  <span className="font-medium">EU AI Act</span>
+                  <span className="text-muted-foreground">Compliance Standard:</span>
+                  <span className="font-medium">ISO 42001</span>
                 </div>
               </div>
             </CardContent>
@@ -159,17 +386,39 @@ export default function RiskAssessment() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Assessment Guidelines</CardTitle>
+              <CardTitle>Assessment Guidance</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p>
-                <strong className="text-foreground">80-100:</strong> Excellent compliance with minimal risk
-              </p>
-              <p>
-                <strong className="text-foreground">60-79:</strong> Acceptable with some limitations
-              </p>
-              <p>
-                <strong className="text-foreground">Below 60:</strong> High risk requiring immediate attention
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <div>
+                <strong className="text-foreground">Tier 1 (Low Impact):</strong>
+                <p>Minimal oversight required. Basic documentation and periodic review.</p>
+              </div>
+              <div>
+                <strong className="text-foreground">Tier 2 (Moderate Impact):</strong>
+                <p>Requires Core Safety Benchmark testing and ASRB review.</p>
+              </div>
+              <div>
+                <strong className="text-foreground">Tier 3 (High Impact):</strong>
+                <p>Requires Core + Adversarial Resilience Testing and full ASRB approval.</p>
+              </div>
+              <div>
+                <strong className="text-foreground">Tier 4 (Prohibited):</strong>
+                <p>Development or deployment PROHIBITED. Unacceptable risk.</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Generate Report</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Button className="w-full" data-testid="button-generate-report">
+                Export {getReportTitle()}
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2">
+                Includes framework selection, tier classification, compliance results, and ASRB
+                approval status
               </p>
             </CardContent>
           </Card>

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 type Status = "draft" | "pending-review" | "approved" | "rejected" | "in-testing" | "deployed";
-type RiskLevel = "unacceptable" | "high-risk" | "limited-risk" | "minimal-risk";
+type RiskTier = "tier-1" | "tier-2" | "tier-3" | "tier-4";
 
 interface SystemCardProps {
   id: string;
@@ -19,7 +19,7 @@ interface SystemCardProps {
   description: string;
   agencyName: string;
   status: Status;
-  riskLevel: RiskLevel;
+  riskTier: RiskTier;
   owner: string;
   updatedAt: string;
   onView?: () => void;
@@ -33,7 +33,7 @@ export default function SystemCard({
   description,
   agencyName,
   status,
-  riskLevel,
+  riskTier,
   owner,
   updatedAt,
   onView,
@@ -73,7 +73,7 @@ export default function SystemCard({
         <p className="text-sm text-muted-foreground line-clamp-2 mb-4">{description}</p>
         <div className="flex flex-wrap gap-2 mb-4">
           <StatusBadge status={status} />
-          <RiskBadge riskLevel={riskLevel} />
+          <RiskBadge riskTier={riskTier} showLabel={false} />
         </div>
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Owner: {owner}</span>

@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import StatusBadge from "@/components/StatusBadge";
 import RiskBadge from "@/components/RiskBadge";
+import ComplianceIndicator from "@/components/ComplianceIndicator";
 import {
   Dialog,
   DialogContent,
@@ -23,8 +24,8 @@ const pendingSystems = [
     agencyName: "UNHCR",
     owner: "Maria Santos",
     submittedDate: "2024-01-15",
-    riskLevel: "high-risk" as const,
-    complianceScore: 87,
+    riskTier: "tier-3" as const,
+    complianceStatus: "review" as const,
     description: "Machine learning system for optimizing humanitarian aid distribution.",
   },
   {
@@ -33,8 +34,8 @@ const pendingSystems = [
     agencyName: "DPKO",
     owner: "Colonel James Wu",
     submittedDate: "2024-01-14",
-    riskLevel: "high-risk" as const,
-    complianceScore: 82,
+    riskTier: "tier-3" as const,
+    complianceStatus: "pass" as const,
     description: "AI system for resource allocation in peacekeeping operations.",
   },
   {
@@ -43,8 +44,8 @@ const pendingSystems = [
     agencyName: "DPA",
     owner: "Dr. Elena Kovač",
     submittedDate: "2024-01-13",
-    riskLevel: "high-risk" as const,
-    complianceScore: 78,
+    riskTier: "tier-3" as const,
+    complianceStatus: "review" as const,
     description: "Computer vision system for monitoring election processes.",
   },
 ];
@@ -133,15 +134,13 @@ export default function ASRB() {
                       <CardTitle className="text-lg" data-testid={`text-system-name-${system.id}`}>
                         {system.name}
                       </CardTitle>
-                      <RiskBadge riskLevel={system.riskLevel} />
+                      <RiskBadge riskTier={system.riskTier} showLabel={false} />
                     </div>
                     <CardDescription>
                       {system.agencyName} • Submitted by {system.owner} on {system.submittedDate}
                     </CardDescription>
                   </div>
-                  <Badge variant="outline" className="shrink-0">
-                    Score: {system.complianceScore}%
-                  </Badge>
+                  <ComplianceIndicator status={system.complianceStatus} />
                 </div>
               </CardHeader>
               <CardContent>
@@ -173,9 +172,9 @@ export default function ASRB() {
                             <p className="font-medium">{system.agencyName}</p>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">Risk Level:</span>
+                            <span className="text-muted-foreground">Risk Tier:</span>
                             <div className="mt-1">
-                              <RiskBadge riskLevel={system.riskLevel} />
+                              <RiskBadge riskTier={system.riskTier} showLabel={false} />
                             </div>
                           </div>
                           <div>
@@ -183,8 +182,10 @@ export default function ASRB() {
                             <p className="font-medium">{system.owner}</p>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">Compliance Score:</span>
-                            <p className="font-medium">{system.complianceScore}%</p>
+                            <span className="text-muted-foreground">Compliance Status:</span>
+                            <div className="mt-1">
+                              <ComplianceIndicator status={system.complianceStatus} />
+                            </div>
                           </div>
                         </div>
                         <div>

@@ -1,9 +1,9 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import MetricCard from "@/components/MetricCard";
 import SystemCard from "@/components/SystemCard";
-import { BarChart3, AlertCircle, CheckCircle, FileText, TrendingUp } from "lucide-react";
+import { BarChart3, AlertCircle, ShieldX, FileText, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import RiskBadge from "@/components/RiskBadge";
 
 export default function Dashboard() {
   return (
@@ -21,7 +21,6 @@ export default function Dashboard() {
           value={42}
           icon={BarChart3}
           description="AI systems registered"
-          trend={{ value: 12, isPositive: true }}
         />
         <MetricCard
           title="Pending Review"
@@ -30,48 +29,53 @@ export default function Dashboard() {
           description="Awaiting ASRB approval"
         />
         <MetricCard
-          title="High Risk Systems"
+          title="Tier 3 Systems"
           value={15}
           icon={AlertCircle}
-          description="Requiring enhanced oversight"
-          trend={{ value: 5, isPositive: false }}
+          description="High impact systems"
         />
         <MetricCard
-          title="Compliance Rate"
-          value="94%"
-          icon={CheckCircle}
-          description="Meeting ISO 42001 standards"
-          trend={{ value: 3, isPositive: true }}
+          title="Tier 4 Systems"
+          value={0}
+          icon={ShieldX}
+          description="Prohibited systems"
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Risk Distribution</CardTitle>
-            <CardDescription>AI systems by risk classification</CardDescription>
+            <CardTitle>Risk Tier Distribution</CardTitle>
+            <CardDescription>AI systems by tier classification</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">High Risk</span>
-                <span className="text-sm text-muted-foreground">15 systems (36%)</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RiskBadge riskTier="tier-1" showLabel={false} />
+                <span className="text-sm font-medium">Tier 1 – Low Impact</span>
               </div>
-              <Progress value={36} className="h-2" />
+              <span className="text-sm text-muted-foreground">9 systems (21%)</span>
             </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">Limited Risk</span>
-                <span className="text-sm text-muted-foreground">18 systems (43%)</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RiskBadge riskTier="tier-2" showLabel={false} />
+                <span className="text-sm font-medium">Tier 2 – Moderate Impact</span>
               </div>
-              <Progress value={43} className="h-2" />
+              <span className="text-sm text-muted-foreground">18 systems (43%)</span>
             </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">Minimal Risk</span>
-                <span className="text-sm text-muted-foreground">9 systems (21%)</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RiskBadge riskTier="tier-3" showLabel={false} />
+                <span className="text-sm font-medium">Tier 3 – High Impact</span>
               </div>
-              <Progress value={21} className="h-2" />
+              <span className="text-sm text-muted-foreground">15 systems (36%)</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RiskBadge riskTier="tier-4" showLabel={false} />
+                <span className="text-sm font-medium">Tier 4 – Prohibited</span>
+              </div>
+              <span className="text-sm text-muted-foreground">0 systems (0%)</span>
             </div>
           </CardContent>
         </Card>
@@ -89,16 +93,16 @@ export default function Dashboard() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium">Refugee Aid Distribution AI</p>
-                  <p className="text-xs text-muted-foreground">Approved by ASRB - 2 hours ago</p>
+                  <p className="text-xs text-muted-foreground">Classified as Tier 3 - ASRB review required - 2 hours ago</p>
                 </div>
               </div>
               <div className="flex items-start gap-3 pb-3 border-b">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500/10 text-orange-600">
-                  <AlertCircle className="h-4 w-4" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-500/10 text-green-600">
+                  <CheckCircle className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Peacekeeping Resource Allocator</p>
-                  <p className="text-xs text-muted-foreground">Risk assessment completed - 5 hours ago</p>
+                  <p className="text-sm font-medium">Climate Impact Predictor</p>
+                  <p className="text-xs text-muted-foreground">All compliance checks passed - 5 hours ago</p>
                 </div>
               </div>
               <div className="flex items-start gap-3 pb-3 border-b">
@@ -106,17 +110,17 @@ export default function Dashboard() {
                   <FileText className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Climate Impact Predictor</p>
-                  <p className="text-xs text-muted-foreground">Testing protocols initiated - 1 day ago</p>
+                  <p className="text-sm font-medium">Peacekeeping Resource Allocator</p>
+                  <p className="text-xs text-muted-foreground">Core safety benchmarks initiated - 1 day ago</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-500/10 text-green-600">
-                  <TrendingUp className="h-4 w-4" />
+                  <CheckCircle className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium">Document Translation Bot</p>
-                  <p className="text-xs text-muted-foreground">Successfully deployed - 3 days ago</p>
+                  <p className="text-xs text-muted-foreground">Successfully deployed (Tier 1) - 3 days ago</p>
                 </div>
               </div>
             </div>
@@ -138,7 +142,7 @@ export default function Dashboard() {
             description="Machine learning system for optimizing humanitarian aid distribution in refugee camps based on demographic and needs assessment data."
             agencyName="UNHCR"
             status="pending-review"
-            riskLevel="high-risk"
+            riskTier="tier-3"
             owner="Maria Santos"
             updatedAt="2 hours ago"
             onView={() => console.log('View system')}
@@ -151,7 +155,7 @@ export default function Dashboard() {
             description="AI system for resource allocation and logistics optimization in peacekeeping operations."
             agencyName="DPKO"
             status="in-testing"
-            riskLevel="high-risk"
+            riskTier="tier-3"
             owner="Colonel James Wu"
             updatedAt="5 hours ago"
             onView={() => console.log('View system')}
@@ -164,7 +168,7 @@ export default function Dashboard() {
             description="NLP model for detecting and flagging potential disinformation in social media during crises."
             agencyName="DGC"
             status="draft"
-            riskLevel="high-risk"
+            riskTier="tier-3"
             owner="Dr. Amira Osman"
             updatedAt="1 day ago"
             onView={() => console.log('View system')}

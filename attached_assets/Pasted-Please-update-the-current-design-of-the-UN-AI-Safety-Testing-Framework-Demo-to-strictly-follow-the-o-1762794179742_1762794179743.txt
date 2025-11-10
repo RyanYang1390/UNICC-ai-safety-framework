@@ -1,0 +1,100 @@
+Please update the current design of the UN AI Safety Testing Framework Demo to strictly follow the official methodology defined in the uploaded document “AI Safety Testing Framework Development”.
+
+🔧 Key Structural Changes
+
+Remove all numeric scoring (0–100) bars.
+
+The official framework does not use quantitative metrics.
+
+Replace all progress bars or numeric scores with qualitative status indicators such as:
+
+✅ Pass – Meets requirement
+
+⚠️ Requires further review
+
+❌ Non-compliant
+
+Replace the “Overall Risk Classification” score (e.g. 79/100)
+with the Tier-based Risk System defined in Section 3 of the framework:
+
+Tier 1: Low Impact
+
+Tier 2: Moderate Impact
+
+Tier 3: High Impact
+
+Tier 4: Prohibited (Unacceptable Risk)
+
+The UI should clearly show both Tier number and Impact Level.
+Example:
+
+🟦 Tier 2 – Moderate Impact
+Classification based on Domain of Application × Critical Capability Level (CCL)
+
+Revise “Trustworthy AI Characteristics Assessment”
+
+Instead of sliders, show a checklist or compliance table.
+
+Each item (Fairness, Transparency, Accountability, Robustness, Security, Privacy) should have:
+
+A short description (from Section 4 benchmarks).
+
+A compliance toggle (Pass / Review / Fail).
+
+Example layout:
+
+Principle	Description	Status
+Fairness	Tested under demographic parity (F1)	✅ Pass
+
+Add dynamic logic for framework choice
+
+If “UN Framework” is selected, show Tier system and core safety benchmarks (Section 4).
+
+If “EU AI Act” is selected, show compliance checklist for “High-Risk Use Cases” (Annex III).
+
+If “NIST AI RMF” is selected, show process phases: Govern – Map – Measure – Manage.
+
+Modify “Assessment Guidelines” box
+
+Replace numeric ranges (e.g., 80–100 = Excellent) with text-based guidance:
+
+Tier 1: Minimal oversight required
+Tier 2: Requires Core Safety Benchmark testing and ASRB review
+Tier 3: Requires Core + Adversarial Resilience Testing and full ASRB approval
+Tier 4: Development or deployment prohibited
+
+📊 Reporting and Audit Section
+
+The “Generate Report” button should now produce the correct document title per framework:
+
+UN → UNICC AI Safety Case Report
+
+EU → Declaration of Conformity
+
+NIST → RMF Assessment Summary
+
+Each report must summarize:
+
+Framework selected
+
+Assigned Tier
+
+Compliance results per principle (Pass/Review/Fail)
+
+Key testing outcomes (no numerical averages)
+
+Final approval status by the AI Safety Review Board (ASRB)
+
+💡 Design Notes
+
+Keep the blue UNICC style, but make risk tiers visually distinct (e.g.,
+Tier 1 = green, Tier 2 = yellow, Tier 3 = red, Tier 4 = dark red).
+
+Use icons (✅ ⚠️ ❌) instead of scores to emphasize compliance decisions.
+
+Maintain all localStorage logic for persistence.
+
+🏁 Goal
+
+Align the visual and logical design of the Replit demo 100% with the UN official AI Safety Testing Framework,
+replacing all quantitative scoring elements with the tier-based qualitative risk classification system and pass/fail compliance results as described in the uploaded document.

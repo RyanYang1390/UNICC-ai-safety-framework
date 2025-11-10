@@ -18,7 +18,7 @@ const mockSystems = [
     description: "Machine learning system for optimizing humanitarian aid distribution in refugee camps based on demographic and needs assessment data.",
     agencyName: "UNHCR",
     status: "pending-review" as const,
-    riskLevel: "high-risk" as const,
+    riskTier: "tier-3" as const,
     owner: "Maria Santos",
     updatedAt: "2 hours ago",
   },
@@ -28,7 +28,7 @@ const mockSystems = [
     description: "Predictive analytics tool for modeling climate change impacts on vulnerable regions and populations.",
     agencyName: "UNEP",
     status: "approved" as const,
-    riskLevel: "limited-risk" as const,
+    riskTier: "tier-2" as const,
     owner: "Dr. Chen Wei",
     updatedAt: "1 day ago",
   },
@@ -38,7 +38,7 @@ const mockSystems = [
     description: "Internal NLP system for translating administrative documents between UN official languages with context awareness.",
     agencyName: "UNICC",
     status: "deployed" as const,
-    riskLevel: "minimal-risk" as const,
+    riskTier: "tier-1" as const,
     owner: "Ahmed Hassan",
     updatedAt: "3 days ago",
   },
@@ -48,7 +48,7 @@ const mockSystems = [
     description: "AI system for resource allocation and logistics optimization in peacekeeping operations across multiple regions.",
     agencyName: "DPKO",
     status: "in-testing" as const,
-    riskLevel: "high-risk" as const,
+    riskTier: "tier-3" as const,
     owner: "Colonel James Wu",
     updatedAt: "5 hours ago",
   },
@@ -58,7 +58,7 @@ const mockSystems = [
     description: "Predictive model for identifying high-risk areas for child rights violations based on socioeconomic indicators.",
     agencyName: "UNICEF",
     status: "approved" as const,
-    riskLevel: "high-risk" as const,
+    riskTier: "tier-3" as const,
     owner: "Dr. Sarah Johnson",
     updatedAt: "2 days ago",
   },
@@ -68,7 +68,7 @@ const mockSystems = [
     description: "NLP model for detecting and flagging potential disinformation in social media during humanitarian crises.",
     agencyName: "DGC",
     status: "draft" as const,
-    riskLevel: "high-risk" as const,
+    riskTier: "tier-3" as const,
     owner: "Dr. Amira Osman",
     updatedAt: "1 day ago",
   },
@@ -77,7 +77,7 @@ const mockSystems = [
 export default function Systems() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [riskFilter, setRiskFilter] = useState<string>("all");
+  const [tierFilter, setTierFilter] = useState<string>("all");
 
   return (
     <div className="space-y-6">
@@ -119,15 +119,16 @@ export default function Systems() {
             <SelectItem value="deployed">Deployed</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={riskFilter} onValueChange={setRiskFilter}>
-          <SelectTrigger className="w-full sm:w-48" data-testid="select-risk-filter">
-            <SelectValue placeholder="Filter by risk" />
+        <Select value={tierFilter} onValueChange={setTierFilter}>
+          <SelectTrigger className="w-full sm:w-48" data-testid="select-tier-filter">
+            <SelectValue placeholder="Filter by tier" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Risk Levels</SelectItem>
-            <SelectItem value="high-risk">High Risk</SelectItem>
-            <SelectItem value="limited-risk">Limited Risk</SelectItem>
-            <SelectItem value="minimal-risk">Minimal Risk</SelectItem>
+            <SelectItem value="all">All Risk Tiers</SelectItem>
+            <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
+            <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
+            <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
+            <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
           </SelectContent>
         </Select>
       </div>

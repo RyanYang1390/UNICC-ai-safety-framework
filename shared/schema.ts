@@ -23,7 +23,7 @@ export const aiSystems = pgTable("ai_systems", {
   description: text("description").notNull(),
   agencyName: text("agency_name").notNull(),
   systemType: text("system_type").notNull(),
-  riskLevel: text("risk_level").notNull(),
+  riskTier: text("risk_tier").notNull(),
   status: text("status").notNull(),
   owner: text("owner").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -39,27 +39,32 @@ export const insertAISystemSchema = createInsertSchema(aiSystems).omit({
 export type InsertAISystem = z.infer<typeof insertAISystemSchema>;
 export type AISystem = typeof aiSystems.$inferSelect;
 
-export type RiskLevel = "unacceptable" | "high-risk" | "limited-risk" | "minimal-risk";
+export type RiskTier = "tier-1" | "tier-2" | "tier-3" | "tier-4";
+export type RiskTierLabel = "Low Impact" | "Moderate Impact" | "High Impact" | "Prohibited";
 export type SystemStatus = "draft" | "pending-review" | "approved" | "rejected" | "in-testing" | "deployed";
 export type SystemType = "nlp" | "computer-vision" | "predictive-analytics" | "decision-support" | "other";
+export type Framework = "un-framework" | "eu-ai-act" | "nist-ai-rmf";
+export type ComplianceStatus = "pass" | "review" | "fail";
 
 export interface DashboardMetrics {
   totalSystems: number;
   pendingReview: number;
-  highRiskSystems: number;
-  complianceRate: number;
+  tier3Systems: number;
+  tier4Systems: number;
+}
+
+export interface SafetyPrinciple {
+  name: string;
+  code: string;
+  description: string;
+  status: ComplianceStatus;
 }
 
 export interface RiskAssessment {
   systemId: string;
-  riskLevel: RiskLevel;
-  fairnessScore: number;
-  transparencyScore: number;
-  accountabilityScore: number;
-  robustnessScore: number;
-  securityScore: number;
-  privacyScore: number;
-  explainabilityScore: number;
+  framework: Framework;
+  riskTier: RiskTier;
+  principles: SafetyPrinciple[];
 }
 
 export interface TestProtocol {

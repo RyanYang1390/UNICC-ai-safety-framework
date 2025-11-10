@@ -9,7 +9,7 @@ export default function SystemCardExample() {
         description="Machine learning system for optimizing humanitarian aid distribution in refugee camps based on demographic and needs assessment data."
         agencyName="UNHCR"
         status="pending-review"
-        riskLevel="high-risk"
+        riskTier="tier-3"
         owner="Maria Santos"
         updatedAt="2 hours ago"
         onView={() => console.log('View clicked')}
@@ -22,7 +22,7 @@ export default function SystemCardExample() {
         description="Predictive analytics tool for modeling climate change impacts on vulnerable regions."
         agencyName="UNEP"
         status="approved"
-        riskLevel="limited-risk"
+        riskTier="tier-2"
         owner="Dr. Chen Wei"
         updatedAt="1 day ago"
         onView={() => console.log('View clicked')}
@@ -35,7 +35,7 @@ export default function SystemCardExample() {
         description="Internal NLP system for translating administrative documents between UN official languages."
         agencyName="UNICC"
         status="deployed"
-        riskLevel="minimal-risk"
+        riskTier="tier-1"
         owner="Ahmed Hassan"
         updatedAt="3 days ago"
         onView={() => console.log('View clicked')}
