@@ -409,14 +409,24 @@ export default function RiskAssessment() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Generate Report</CardTitle>
+            <CardHeader className="pb-3">
+              <CardTitle className="mb-3">Generate Report</CardTitle>
             </CardHeader>
             <CardContent>
-              <Button className="w-full" data-testid="button-generate-report">
+              <Button 
+                className="w-full mt-2 font-semibold shadow-sm" 
+                style={{
+                  backgroundColor: '#0047AB',
+                  borderRadius: '8px',
+                  padding: '0.6rem 1.2rem',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
+                data-testid="button-generate-report"
+              >
                 Export {getReportTitle()}
               </Button>
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-sm text-muted-foreground mt-3" style={{ fontSize: '0.875rem' }}>
                 Includes framework selection, tier classification, compliance results, and ASRB
                 approval status
               </p>
