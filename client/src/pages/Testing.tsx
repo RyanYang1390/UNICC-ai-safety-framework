@@ -90,21 +90,11 @@ export default function Testing() {
     queryFn: systemsApi.getAll,
   });
 
-  const { data: existingProtocols = [] } = useQuery({
+  const { data: existingProtocols = [], isLoading: protocolsLoading } = useQuery({
     queryKey: ["/api/testing-protocols", selectedSystem],
     queryFn: () => testingProtocolsApi.getProtocols(selectedSystem),
     enabled: !!selectedSystem,
   });
-
-  useEffect(() => {
-    if (selectedSystem && existingProtocols.length > 0) {
-      setProtocols(existingProtocols);
-    } else if (selectedSystem && existingProtocols.length === 0) {
-      createDefaultProtocolsMutation.mutate();
-    } else {
-      setProtocols([]);
-    }
-  }, [selectedSystem, existingProtocols]);
 
   const createDefaultProtocolsMutation = useMutation({
     mutationFn: async () => {
@@ -119,10 +109,24 @@ export default function Testing() {
       );
       return await Promise.all(promises);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setProtocols(data);
       queryClient.invalidateQueries({ queryKey: ["/api/testing-protocols", selectedSystem] });
     },
   });
+
+  useEffect(() => {
+    if (!selectedSystem) {
+      setProtocols([]);
+      return;
+    }
+
+    if (existingProtocols.length > 0) {
+      setProtocols(existingProtocols);
+    } else if (!protocolsLoading && !createDefaultProtocolsMutation.isPending && protocols.length === 0) {
+      createDefaultProtocolsMutation.mutate();
+    }
+  }, [selectedSystem, existingProtocols.length, protocolsLoading]);
 
   const updateProtocolMutation = useMutation({
     mutationFn: async ({ id, steps }: { id: string; steps: ProtocolStep[] }) => {
