@@ -1,11 +1,39 @@
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import MetricCard from "@/components/MetricCard";
 import SystemCard from "@/components/SystemCard";
-import { BarChart3, AlertCircle, ShieldX, FileText, CheckCircle } from "lucide-react";
+import { BarChart3, AlertCircle, ShieldX, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RiskBadge from "@/components/RiskBadge";
+import { dashboardApi, systemsApi } from "@/lib/api";
+import { Link } from "wouter";
 
 export default function Dashboard() {
+  const { data: metrics } = useQuery({
+    queryKey: ["/api/dashboard/metrics"],
+    queryFn: dashboardApi.getMetrics,
+  });
+
+  const { data: systems = [] } = useQuery({
+    queryKey: ["/api/systems"],
+    queryFn: systemsApi.getAll,
+  });
+
+  const tier1Count = systems.filter(s => s.riskTier === 'tier-1').length;
+  const tier2Count = systems.filter(s => s.riskTier === 'tier-2').length;
+  const tier3Count = systems.filter(s => s.riskTier === 'tier-3').length;
+  const tier4Count = systems.filter(s => s.riskTier === 'tier-4').length;
+  const totalCount = systems.length;
+
+  const tier1Percent = totalCount > 0 ? Math.round((tier1Count / totalCount) * 100) : 0;
+  const tier2Percent = totalCount > 0 ? Math.round((tier2Count / totalCount) * 100) : 0;
+  const tier3Percent = totalCount > 0 ? Math.round((tier3Count / totalCount) * 100) : 0;
+  const tier4Percent = totalCount > 0 ? Math.round((tier4Count / totalCount) * 100) : 0;
+
+  const needsAttention = systems
+    .filter(s => s.status === 'pending-review' || s.status === 'draft' && s.riskTier === 'tier-3')
+    .slice(0, 3);
+
   return (
     <div className="space-y-6">
       <div>
@@ -18,25 +46,25 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           title="Total Systems"
-          value={42}
+          value={metrics?.totalSystems || 0}
           icon={BarChart3}
           description="AI systems registered"
         />
         <MetricCard
           title="Pending Review"
-          value={8}
+          value={metrics?.pendingReview || 0}
           icon={FileText}
           description="Awaiting ASRB approval"
         />
         <MetricCard
           title="Tier 3 Systems"
-          value={15}
+          value={metrics?.tier3Systems || 0}
           icon={AlertCircle}
           description="High impact systems"
         />
         <MetricCard
           title="Tier 4 Systems"
-          value={0}
+          value={metrics?.tier4Systems || 0}
           icon={ShieldX}
           description="Prohibited systems"
         />
@@ -54,28 +82,28 @@ export default function Dashboard() {
                 <RiskBadge riskTier="tier-1" showLabel={false} />
                 <span className="text-sm font-medium">Tier 1 – Low Impact</span>
               </div>
-              <span className="text-sm text-muted-foreground">9 systems (21%)</span>
+              <span className="text-sm text-muted-foreground">{tier1Count} systems ({tier1Percent}%)</span>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <RiskBadge riskTier="tier-2" showLabel={false} />
                 <span className="text-sm font-medium">Tier 2 – Moderate Impact</span>
               </div>
-              <span className="text-sm text-muted-foreground">18 systems (43%)</span>
+              <span className="text-sm text-muted-foreground">{tier2Count} systems ({tier2Percent}%)</span>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <RiskBadge riskTier="tier-3" showLabel={false} />
                 <span className="text-sm font-medium">Tier 3 – High Impact</span>
               </div>
-              <span className="text-sm text-muted-foreground">15 systems (36%)</span>
+              <span className="text-sm text-muted-foreground">{tier3Count} systems ({tier3Percent}%)</span>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <RiskBadge riskTier="tier-4" showLabel={false} />
                 <span className="text-sm font-medium">Tier 4 – Prohibited</span>
               </div>
-              <span className="text-sm text-muted-foreground">0 systems (0%)</span>
+              <span className="text-sm text-muted-foreground">{tier4Count} systems ({tier4Percent}%)</span>
             </div>
           </CardContent>
         </Card>
@@ -83,100 +111,62 @@ export default function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest system updates and reviews</CardDescription>
+            <CardDescription>Latest system updates</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 pb-3 border-b">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <CheckCircle className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Refugee Aid Distribution AI</p>
-                  <p className="text-xs text-muted-foreground">Classified as Tier 3 - ASRB review required - 2 hours ago</p>
-                </div>
+            {systems.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No activity yet. Register your first AI system to get started.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {systems.slice(0, 4).map((system) => (
+                  <div key={system.id} className="flex items-start gap-3 pb-3 border-b last:border-0">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">{system.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {system.agencyName} • Updated {new Date(system.updatedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <RiskBadge riskTier={system.riskTier as any} showLabel={false} />
+                  </div>
+                ))}
               </div>
-              <div className="flex items-start gap-3 pb-3 border-b">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-500/10 text-green-600">
-                  <CheckCircle className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Climate Impact Predictor</p>
-                  <p className="text-xs text-muted-foreground">All compliance checks passed - 5 hours ago</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 pb-3 border-b">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Peacekeeping Resource Allocator</p>
-                  <p className="text-xs text-muted-foreground">Core safety benchmarks initiated - 1 day ago</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-500/10 text-green-600">
-                  <CheckCircle className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">Document Translation Bot</p>
-                  <p className="text-xs text-muted-foreground">Successfully deployed (Tier 1) - 3 days ago</p>
-                </div>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold">Systems Requiring Attention</h2>
-          <Button variant="outline" size="sm" data-testid="button-view-all">
-            View All
-          </Button>
+      {needsAttention.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold">Systems Requiring Attention</h2>
+            <Link href="/systems">
+              <Button variant="outline" size="sm" data-testid="button-view-all">
+                View All
+              </Button>
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {needsAttention.map((system) => (
+              <SystemCard
+                key={system.id}
+                id={system.id}
+                name={system.name}
+                description={system.description}
+                agencyName={system.agencyName}
+                status={system.status as any}
+                riskTier={system.riskTier as any}
+                owner={system.owner}
+                updatedAt={new Date(system.updatedAt).toLocaleDateString()}
+                onView={() => console.log('View system', system.id)}
+                onEdit={() => console.log('Edit system', system.id)}
+                onDelete={() => console.log('Delete system', system.id)}
+              />
+            ))}
+          </div>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <SystemCard
-            id="sys-001"
-            name="Refugee Aid Distribution AI"
-            description="Machine learning system for optimizing humanitarian aid distribution in refugee camps based on demographic and needs assessment data."
-            agencyName="UNHCR"
-            status="pending-review"
-            riskTier="tier-3"
-            owner="Maria Santos"
-            updatedAt="2 hours ago"
-            onView={() => console.log('View system')}
-            onEdit={() => console.log('Edit system')}
-            onDelete={() => console.log('Delete system')}
-          />
-          <SystemCard
-            id="sys-002"
-            name="Peacekeeping Resource Allocator"
-            description="AI system for resource allocation and logistics optimization in peacekeeping operations."
-            agencyName="DPKO"
-            status="in-testing"
-            riskTier="tier-3"
-            owner="Colonel James Wu"
-            updatedAt="5 hours ago"
-            onView={() => console.log('View system')}
-            onEdit={() => console.log('Edit system')}
-            onDelete={() => console.log('Delete system')}
-          />
-          <SystemCard
-            id="sys-003"
-            name="Disinformation Detection System"
-            description="NLP model for detecting and flagging potential disinformation in social media during crises."
-            agencyName="DGC"
-            status="draft"
-            riskTier="tier-3"
-            owner="Dr. Amira Osman"
-            updatedAt="1 day ago"
-            onView={() => console.log('View system')}
-            onEdit={() => console.log('Edit system')}
-            onDelete={() => console.log('Delete system')}
-          />
-        </div>
-      </div>
+      )}
     </div>
   );
 }

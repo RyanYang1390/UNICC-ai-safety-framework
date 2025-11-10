@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import RiskBadge from "@/components/RiskBadge";
@@ -19,20 +20,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Scale, Eye, Lock, Cpu, UserCheck, FileCheck, ShieldCheck } from "lucide-react";
+import { systemsApi, riskAssessmentsApi } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Framework, ComplianceStatus, RiskTier, SafetyPrinciple } from "@shared/schema";
 
-type Framework = "un-framework" | "eu-ai-act" | "nist-ai-rmf";
-type ComplianceStatus = "pass" | "review" | "fail";
-type RiskTier = "tier-1" | "tier-2" | "tier-3" | "tier-4";
-
-interface SafetyPrinciple {
-  name: string;
-  code: string;
-  description: string;
+interface LocalSafetyPrinciple extends SafetyPrinciple {
   icon: React.ElementType;
-  status: ComplianceStatus;
 }
 
-const unFrameworkPrinciples: SafetyPrinciple[] = [
+const unFrameworkPrinciples: LocalSafetyPrinciple[] = [
   {
     name: "Fairness",
     code: "F1",
@@ -84,7 +81,7 @@ const unFrameworkPrinciples: SafetyPrinciple[] = [
   },
 ];
 
-const euAIActRequirements: SafetyPrinciple[] = [
+const euAIActRequirements: LocalSafetyPrinciple[] = [
   {
     name: "Risk Management System",
     code: "EU-1",
@@ -136,7 +133,7 @@ const euAIActRequirements: SafetyPrinciple[] = [
   },
 ];
 
-const nistAIRMFPhases: SafetyPrinciple[] = [
+const nistAIRMFPhases: LocalSafetyPrinciple[] = [
   {
     name: "Govern",
     code: "NIST-G",
@@ -168,10 +165,76 @@ const nistAIRMFPhases: SafetyPrinciple[] = [
 ];
 
 export default function RiskAssessment() {
+  const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string>("");
   const [framework, setFramework] = useState<Framework>("un-framework");
   const [riskTier, setRiskTier] = useState<RiskTier>("tier-2");
-  const [principles, setPrinciples] = useState<SafetyPrinciple[]>(unFrameworkPrinciples);
+  const [principles, setPrinciples] = useState<LocalSafetyPrinciple[]>(unFrameworkPrinciples);
+
+  const { data: systems = [] } = useQuery({
+    queryKey: ["/api/systems"],
+    queryFn: systemsApi.getAll,
+  });
+
+  const { data: existingAssessment } = useQuery({
+    queryKey: ["/api/risk-assessments", selectedSystem],
+    queryFn: () => riskAssessmentsApi.getBySystemId(selectedSystem),
+    enabled: !!selectedSystem,
+  });
+
+  useEffect(() => {
+    if (existingAssessment) {
+      setFramework(existingAssessment.framework as Framework);
+      setRiskTier(existingAssessment.riskTier as RiskTier);
+      
+      const basePrinciples = 
+        existingAssessment.framework === "un-framework" ? unFrameworkPrinciples :
+        existingAssessment.framework === "eu-ai-act" ? euAIActRequirements :
+        nistAIRMFPhases;
+      
+      const mergedPrinciples = basePrinciples.map(p => {
+        const saved = existingAssessment.principles.find(sp => sp.code === p.code);
+        return saved ? { ...p, status: saved.status } : p;
+      });
+      
+      setPrinciples(mergedPrinciples);
+    }
+  }, [existingAssessment]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const principlesData = principles.map(({ icon, ...p }) => p);
+      
+      if (existingAssessment) {
+        return riskAssessmentsApi.update(selectedSystem, {
+          framework,
+          riskTier,
+          principles: principlesData,
+        });
+      } else {
+        return riskAssessmentsApi.create({
+          systemId: selectedSystem,
+          framework,
+          riskTier,
+          principles: principlesData,
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/risk-assessments", selectedSystem] });
+      toast({
+        title: "Assessment Saved",
+        description: "Risk assessment has been saved successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Save Failed",
+        description: "Failed to save risk assessment. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleFrameworkChange = (value: Framework) => {
     setFramework(value);
@@ -198,30 +261,6 @@ export default function RiskAssessment() {
     );
   };
 
-  const getReportTitle = () => {
-    switch (framework) {
-      case "un-framework":
-        return "UNICC AI Safety Case Report";
-      case "eu-ai-act":
-        return "Declaration of Conformity";
-      case "nist-ai-rmf":
-        return "RMF Assessment Summary";
-    }
-  };
-
-  const getTierGuidance = (tier: RiskTier) => {
-    switch (tier) {
-      case "tier-1":
-        return "Minimal oversight required. Basic documentation and periodic review.";
-      case "tier-2":
-        return "Requires Core Safety Benchmark testing and ASRB review before deployment.";
-      case "tier-3":
-        return "Requires Core + Adversarial Resilience Testing and full ASRB approval.";
-      case "tier-4":
-        return "Development or deployment PROHIBITED. System poses unacceptable risk.";
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -245,10 +284,15 @@ export default function RiskAssessment() {
                 <SelectValue placeholder="Select an AI system..." />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="sys-001">Refugee Aid Distribution AI (UNHCR)</SelectItem>
-                <SelectItem value="sys-002">Climate Impact Predictor (UNEP)</SelectItem>
-                <SelectItem value="sys-003">Document Translation Bot (UNICC)</SelectItem>
-                <SelectItem value="sys-004">Peacekeeping Resource Allocator (DPKO)</SelectItem>
+                {systems.length === 0 ? (
+                  <SelectItem value="none" disabled>No systems registered</SelectItem>
+                ) : (
+                  systems.map((system) => (
+                    <SelectItem key={system.id} value={system.id}>
+                      {system.name} ({system.agencyName})
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </CardContent>
@@ -260,7 +304,7 @@ export default function RiskAssessment() {
             <CardDescription>Select evaluation methodology</CardDescription>
           </CardHeader>
           <CardContent>
-            <Select value={framework} onValueChange={handleFrameworkChange}>
+            <Select value={framework} onValueChange={handleFrameworkChange} disabled={!selectedSystem}>
               <SelectTrigger data-testid="select-framework">
                 <SelectValue />
               </SelectTrigger>
@@ -274,184 +318,186 @@ export default function RiskAssessment() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {framework === "un-framework" && "Core Safety Benchmarks"}
-                {framework === "eu-ai-act" && "EU AI Act Compliance Checklist"}
-                {framework === "nist-ai-rmf" && "NIST AI RMF Process Phases"}
-              </CardTitle>
-              <CardDescription>
-                {framework === "un-framework" &&
-                  "Evaluate compliance with UN Safety Testing Framework principles"}
-                {framework === "eu-ai-act" &&
-                  "High-Risk AI System requirements per Annex III"}
-                {framework === "nist-ai-rmf" &&
-                  "Govern → Map → Measure → Manage lifecycle phases"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Principle</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {principles.map((principle, index) => (
-                    <TableRow key={principle.code}>
-                      <TableCell className="font-mono text-sm">{principle.code}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <principle.icon className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{principle.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {principle.description}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <button
-                          onClick={() => togglePrincipleStatus(index)}
-                          className="inline-block"
-                          data-testid={`button-toggle-${principle.code}`}
-                        >
-                          <ComplianceIndicator status={principle.status} />
-                        </button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+      {!selectedSystem ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground">
+              Select an AI system to begin risk assessment
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="lg:col-span-2 space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    {framework === "un-framework" && "Core Safety Benchmarks"}
+                    {framework === "eu-ai-act" && "EU AI Act Compliance Checklist"}
+                    {framework === "nist-ai-rmf" && "NIST AI RMF Process Phases"}
+                  </CardTitle>
+                  <CardDescription>
+                    {framework === "un-framework" &&
+                      "Evaluate compliance with UN Safety Testing Framework principles"}
+                    {framework === "eu-ai-act" &&
+                      "High-Risk AI System requirements per Annex III"}
+                    {framework === "nist-ai-rmf" &&
+                      "Govern → Map → Measure → Manage lifecycle phases"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Principle</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="text-right">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {principles.map((principle, index) => (
+                        <TableRow key={principle.code}>
+                          <TableCell className="font-mono text-sm">{principle.code}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <principle.icon className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium">{principle.name}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {principle.description}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <button
+                              onClick={() => togglePrincipleStatus(index)}
+                              className="inline-block"
+                              data-testid={`button-toggle-${principle.code}`}
+                            >
+                              <ComplianceIndicator status={principle.status} />
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
 
-          <div className="flex gap-4">
-            <Button 
-              variant="outline" 
-              className="flex-1 font-semibold" 
-              style={{
-                borderRadius: '8px',
-                padding: '0.6rem 1.2rem',
-              }}
-              data-testid="button-save-draft"
-            >
-              Save Draft
-            </Button>
-            <Button 
-              className="flex-1 font-semibold shadow-sm" 
-              style={{
-                backgroundColor: '#0047AB',
-                borderRadius: '8px',
-                padding: '0.6rem 1.2rem',
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
-              data-testid="button-submit-assessment"
-            >
-              Submit Assessment
-            </Button>
+              <div className="flex gap-4">
+                <Button 
+                  variant="outline" 
+                  className="flex-1" 
+                  onClick={() => saveMutation.mutate()}
+                  disabled={saveMutation.isPending}
+                  data-testid="button-save-draft"
+                >
+                  {saveMutation.isPending ? "Saving..." : "Save Draft"}
+                </Button>
+                <Button 
+                  className="flex-1" 
+                  onClick={() => {
+                    saveMutation.mutate();
+                    systemsApi.update(selectedSystem, { status: 'pending-review' });
+                  }}
+                  disabled={saveMutation.isPending}
+                  data-testid="button-submit-assessment"
+                >
+                  Submit Assessment
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Risk Tier Classification</CardTitle>
+                  <CardDescription>
+                    Based on Domain of Application × Critical Capability Level
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Assigned Tier</label>
+                    <Select value={riskTier} onValueChange={(v) => setRiskTier(v as RiskTier)}>
+                      <SelectTrigger data-testid="select-tier">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
+                        <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
+                        <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
+                        <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex justify-center py-4">
+                    <RiskBadge riskTier={riskTier} />
+                  </div>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Framework:</span>
+                      <span className="font-medium">
+                        {framework === "un-framework" && "UN Framework"}
+                        {framework === "eu-ai-act" && "EU AI Act"}
+                        {framework === "nist-ai-rmf" && "NIST AI RMF"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Compliance Standard:</span>
+                      <span className="font-medium">ISO 42001</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Assessment Guidance</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm text-muted-foreground">
+                  <div>
+                    <strong className="text-foreground">Tier 1 (Low Impact):</strong>
+                    <p>Minimal oversight required. Basic documentation and periodic review.</p>
+                  </div>
+                  <div>
+                    <strong className="text-foreground">Tier 2 (Moderate Impact):</strong>
+                    <p>Requires Core Safety Benchmark testing and ASRB review.</p>
+                  </div>
+                  <div>
+                    <strong className="text-foreground">Tier 3 (High Impact):</strong>
+                    <p>Requires Core + Adversarial Resilience Testing and full ASRB approval.</p>
+                  </div>
+                  <div>
+                    <strong className="text-foreground">Tier 4 (Prohibited):</strong>
+                    <p>Development or deployment PROHIBITED. Unacceptable risk.</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="mb-3">Generate Report</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Button 
+                    className="w-full mt-3" 
+                    data-testid="button-generate-report"
+                    disabled={!selectedSystem}
+                  >
+                    Generate
+                  </Button>
+                  <p className="text-sm text-muted-foreground mt-3">
+                    Includes framework selection, tier classification, compliance results, and ASRB
+                    approval status
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
           </div>
-        </div>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Risk Tier Classification</CardTitle>
-              <CardDescription>
-                Based on Domain of Application × Critical Capability Level
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <label className="text-sm font-medium mb-2 block">Assigned Tier</label>
-                <Select value={riskTier} onValueChange={(v) => setRiskTier(v as RiskTier)}>
-                  <SelectTrigger data-testid="select-tier">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
-                    <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
-                    <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
-                    <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex justify-center py-4">
-                <RiskBadge riskTier={riskTier} />
-              </div>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Framework:</span>
-                  <span className="font-medium">
-                    {framework === "un-framework" && "UN Framework"}
-                    {framework === "eu-ai-act" && "EU AI Act"}
-                    {framework === "nist-ai-rmf" && "NIST AI RMF"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Compliance Standard:</span>
-                  <span className="font-medium">ISO 42001</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Assessment Guidance</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
-              <div>
-                <strong className="text-foreground">Tier 1 (Low Impact):</strong>
-                <p>Minimal oversight required. Basic documentation and periodic review.</p>
-              </div>
-              <div>
-                <strong className="text-foreground">Tier 2 (Moderate Impact):</strong>
-                <p>Requires Core Safety Benchmark testing and ASRB review.</p>
-              </div>
-              <div>
-                <strong className="text-foreground">Tier 3 (High Impact):</strong>
-                <p>Requires Core + Adversarial Resilience Testing and full ASRB approval.</p>
-              </div>
-              <div>
-                <strong className="text-foreground">Tier 4 (Prohibited):</strong>
-                <p>Development or deployment PROHIBITED. Unacceptable risk.</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="mb-3">Generate Report</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                className="w-full mt-3 font-semibold shadow-sm" 
-                style={{
-                  backgroundColor: '#0047AB',
-                  borderRadius: '8px',
-                  padding: '0.6rem 1.2rem',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
-                data-testid="button-generate-report"
-              >
-                Generate
-              </Button>
-              <p className="text-sm text-muted-foreground mt-3" style={{ fontSize: '0.875rem' }}>
-                Includes framework selection, tier classification, compliance results, and ASRB
-                approval status
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

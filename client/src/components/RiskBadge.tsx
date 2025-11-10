@@ -37,6 +37,11 @@ const tierConfig = {
 
 export default function RiskBadge({ riskTier, showLabel = true }: RiskBadgeProps) {
   const config = tierConfig[riskTier];
+  
+  if (!config) {
+    return null;
+  }
+  
   const Icon = config.icon;
 
   return (

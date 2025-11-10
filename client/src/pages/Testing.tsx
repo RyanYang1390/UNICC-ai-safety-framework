@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -18,34 +19,46 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Circle, Upload, FileText } from "lucide-react";
+import { CheckCircle2, Circle, Upload } from "lucide-react";
+import { systemsApi, testingProtocolsApi } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import type { ProtocolStep } from "@shared/schema";
 
-const testingProtocols = [
+interface Protocol {
+  id: string;
+  protocolId: string;
+  protocolName: string;
+  description: string;
+  steps: ProtocolStep[];
+  status: string;
+}
+
+const defaultProtocols: Omit<Protocol, 'id' | 'status'>[] = [
   {
-    id: "govern",
-    title: "Govern Function",
+    protocolId: "govern",
+    protocolName: "Govern Function",
     description: "Establish organizational AI governance and oversight",
     steps: [
-      { id: "g1", text: "Define AI governance structure and roles", completed: true },
-      { id: "g2", text: "Establish risk management policies", completed: true },
+      { id: "g1", text: "Define AI governance structure and roles", completed: false },
+      { id: "g2", text: "Establish risk management policies", completed: false },
       { id: "g3", text: "Document accountability framework", completed: false },
       { id: "g4", text: "Create incident response procedures", completed: false },
     ],
   },
   {
-    id: "map",
-    title: "Map Function",
+    protocolId: "map",
+    protocolName: "Map Function",
     description: "Identify and categorize AI system contexts and risks",
     steps: [
-      { id: "m1", text: "Document system purpose and use cases", completed: true },
+      { id: "m1", text: "Document system purpose and use cases", completed: false },
       { id: "m2", text: "Identify stakeholders and affected populations", completed: false },
       { id: "m3", text: "Map data sources and dependencies", completed: false },
       { id: "m4", text: "Categorize potential risks and impacts", completed: false },
     ],
   },
   {
-    id: "measure",
-    title: "Measure Function",
+    protocolId: "measure",
+    protocolName: "Measure Function",
     description: "Assess and analyze AI system risks and performance",
     steps: [
       { id: "me1", text: "Conduct bias and fairness testing", completed: false },
@@ -55,8 +68,8 @@ const testingProtocols = [
     ],
   },
   {
-    id: "manage",
-    title: "Manage Function",
+    protocolId: "manage",
+    protocolName: "Manage Function",
     description: "Implement controls and monitor AI system risks",
     steps: [
       { id: "ma1", text: "Deploy risk mitigation controls", completed: false },
@@ -70,36 +83,101 @@ const testingProtocols = [
 export default function Testing() {
   const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string>("");
-  const [protocols, setProtocols] = useState(testingProtocols);
+  const [protocols, setProtocols] = useState<Protocol[]>([]);
+
+  const { data: systems = [] } = useQuery({
+    queryKey: ["/api/systems"],
+    queryFn: systemsApi.getAll,
+  });
+
+  const { data: existingProtocols = [] } = useQuery({
+    queryKey: ["/api/testing-protocols", selectedSystem],
+    queryFn: () => testingProtocolsApi.getProtocols(selectedSystem),
+    enabled: !!selectedSystem,
+  });
+
+  useEffect(() => {
+    if (selectedSystem && existingProtocols.length > 0) {
+      setProtocols(existingProtocols);
+    } else if (selectedSystem && existingProtocols.length === 0) {
+      createDefaultProtocolsMutation.mutate();
+    } else {
+      setProtocols([]);
+    }
+  }, [selectedSystem, existingProtocols]);
+
+  const createDefaultProtocolsMutation = useMutation({
+    mutationFn: async () => {
+      const promises = defaultProtocols.map(protocol =>
+        testingProtocolsApi.create({
+          systemId: selectedSystem,
+          protocolName: protocol.protocolName,
+          protocolId: protocol.protocolId,
+          steps: protocol.steps,
+          status: 'not-started',
+        })
+      );
+      return await Promise.all(promises);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/testing-protocols", selectedSystem] });
+    },
+  });
+
+  const updateProtocolMutation = useMutation({
+    mutationFn: async ({ id, steps }: { id: string; steps: ProtocolStep[] }) => {
+      const completedSteps = steps.filter(s => s.completed).length;
+      const status = completedSteps === 0 ? 'not-started' :
+                     completedSteps === steps.length ? 'completed' : 'in-progress';
+      
+      return testingProtocolsApi.update(id, { steps, status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/testing-protocols", selectedSystem] });
+    },
+  });
+
+  const submitForReviewMutation = useMutation({
+    mutationFn: async () => {
+      await systemsApi.update(selectedSystem, { status: 'pending-review' });
+      localStorage.setItem('asrbStatus', 'Submitted for Review');
+      localStorage.setItem('asrbTimestamp', new Date().toISOString());
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/systems"] });
+      toast({
+        title: "ASRB Review Submission",
+        description: "System has been submitted for ASRB review successfully.",
+      });
+    },
+  });
 
   const toggleStep = (protocolId: string, stepId: string) => {
-    setProtocols(
-      protocols.map((protocol) =>
-        protocol.id === protocolId
-          ? {
-              ...protocol,
-              steps: protocol.steps.map((step) =>
-                step.id === stepId ? { ...step, completed: !step.completed } : step
-              ),
-            }
-          : protocol
-      )
+    const protocol = protocols.find(p => p.id === protocolId);
+    if (!protocol) return;
+
+    const updatedSteps = protocol.steps.map(step =>
+      step.id === stepId ? { ...step, completed: !step.completed } : step
     );
+
+    setProtocols(protocols.map(p =>
+      p.id === protocolId ? { ...p, steps: updatedSteps } : p
+    ));
+
+    updateProtocolMutation.mutate({ id: protocolId, steps: updatedSteps });
   };
 
-  const getProtocolProgress = (protocolId: string) => {
-    const protocol = protocols.find((p) => p.id === protocolId);
-    if (!protocol) return 0;
-    const completed = protocol.steps.filter((s) => s.completed).length;
+  const getProtocolProgress = (protocol: Protocol) => {
+    const completed = protocol.steps.filter(s => s.completed).length;
     return Math.round((completed / protocol.steps.length) * 100);
   };
 
   const totalSteps = protocols.reduce((acc, p) => acc + p.steps.length, 0);
   const completedSteps = protocols.reduce(
-    (acc, p) => acc + p.steps.filter((s) => s.completed).length,
+    (acc, p) => acc + p.steps.filter(s => s.completed).length,
     0
   );
-  const overallProgress = Math.round((completedSteps / totalSteps) * 100);
+  const overallProgress = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -121,124 +199,137 @@ export default function Testing() {
               <SelectValue placeholder="Select an AI system..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="sys-001">Refugee Aid Distribution AI (UNHCR)</SelectItem>
-              <SelectItem value="sys-002">Climate Impact Predictor (UNEP)</SelectItem>
-              <SelectItem value="sys-003">Peacekeeping Resource Allocator (DPKO)</SelectItem>
+              {systems.length === 0 ? (
+                <SelectItem value="none" disabled>No systems registered</SelectItem>
+              ) : (
+                systems.map((system) => (
+                  <SelectItem key={system.id} value={system.id}>
+                    {system.name} ({system.agencyName})
+                  </SelectItem>
+                ))
+              )}
             </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Overall Progress</CardTitle>
-          <CardDescription>
-            {completedSteps} of {totalSteps} steps completed
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Progress value={overallProgress} className="h-3" />
-          <p className="text-sm text-muted-foreground mt-2" data-testid="text-overall-progress">
-            {overallProgress}% complete
-          </p>
-        </CardContent>
-      </Card>
+      {!selectedSystem ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground">
+              Select an AI system to begin testing protocols
+            </p>
+          </CardContent>
+        </Card>
+      ) : protocols.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground">
+              Loading testing protocols...
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Overall Progress</CardTitle>
+              <CardDescription>
+                {completedSteps} of {totalSteps} steps completed
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Progress value={overallProgress} className="h-3" />
+              <p className="text-sm text-muted-foreground mt-2" data-testid="text-overall-progress">
+                {overallProgress}% complete
+              </p>
+            </CardContent>
+          </Card>
 
-      <Accordion type="single" collapsible className="space-y-4">
-        {protocols.map((protocol) => {
-          const progress = getProtocolProgress(protocol.id);
-          const allComplete = progress === 100;
+          <Accordion type="single" collapsible className="space-y-4">
+            {protocols.map((protocol) => {
+              const progress = getProtocolProgress(protocol);
+              const allComplete = progress === 100;
 
-          return (
-            <AccordionItem key={protocol.id} value={protocol.id} className="border rounded-lg">
-              <Card className="border-0">
-                <AccordionTrigger className="hover:no-underline p-0">
-                  <CardHeader className="flex-1">
-                    <div className="flex items-center justify-between gap-4 w-full">
-                      <div className="flex items-start gap-3 flex-1">
-                        <div className="mt-1">
-                          {allComplete ? (
-                            <CheckCircle2 className="h-5 w-5 text-green-600" />
-                          ) : (
-                            <Circle className="h-5 w-5 text-muted-foreground" />
-                          )}
-                        </div>
-                        <div className="text-left flex-1">
-                          <CardTitle className="text-lg">{protocol.title}</CardTitle>
-                          <CardDescription className="mt-1">{protocol.description}</CardDescription>
-                          <div className="mt-3 space-y-1">
-                            <Progress value={progress} className="h-2" />
-                            <p className="text-xs text-muted-foreground">
-                              {protocol.steps.filter((s) => s.completed).length} of{" "}
-                              {protocol.steps.length} steps completed
-                            </p>
+              return (
+                <AccordionItem key={protocol.id} value={protocol.id} className="border rounded-lg">
+                  <Card className="border-0">
+                    <AccordionTrigger className="hover:no-underline p-0">
+                      <CardHeader className="flex-1">
+                        <div className="flex items-center justify-between gap-4 w-full">
+                          <div className="flex items-start gap-3 flex-1">
+                            <div className="mt-1">
+                              {allComplete ? (
+                                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                              ) : (
+                                <Circle className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                            <div className="text-left flex-1">
+                              <CardTitle className="text-lg">{protocol.protocolName}</CardTitle>
+                              <CardDescription className="mt-1">{protocol.description}</CardDescription>
+                              <div className="mt-3 space-y-1">
+                                <Progress value={progress} className="h-2" />
+                                <p className="text-xs text-muted-foreground">
+                                  {protocol.steps.filter(s => s.completed).length} of{" "}
+                                  {protocol.steps.length} steps completed
+                                </p>
+                              </div>
+                            </div>
                           </div>
+                          <Badge variant={allComplete ? "default" : "secondary"}>
+                            {progress}%
+                          </Badge>
                         </div>
-                      </div>
-                      <Badge variant={allComplete ? "default" : "secondary"}>
-                        {progress}%
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                </AccordionTrigger>
-                <AccordionContent>
-                  <CardContent className="space-y-3 pt-0">
-                    {protocol.steps.map((step) => (
-                      <div
-                        key={step.id}
-                        className="flex items-start gap-3 p-3 rounded-md hover-elevate border"
-                      >
-                        <Checkbox
-                          checked={step.completed}
-                          onCheckedChange={() => toggleStep(protocol.id, step.id)}
-                          data-testid={`checkbox-step-${step.id}`}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p
-                            className={`text-sm ${step.completed ? "line-through text-muted-foreground" : ""}`}
+                      </CardHeader>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <CardContent className="space-y-3 pt-0">
+                        {protocol.steps.map((step) => (
+                          <div
+                            key={step.id}
+                            className="flex items-start gap-3 p-3 rounded-md hover-elevate border"
                           >
-                            {step.text}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          data-testid={`button-upload-${step.id}`}
-                        >
-                          <Upload className="h-4 w-4 mr-2" />
-                          Upload Evidence
-                        </Button>
-                      </div>
-                    ))}
-                  </CardContent>
-                </AccordionContent>
-              </Card>
-            </AccordionItem>
-          );
-        })}
-      </Accordion>
+                            <Checkbox
+                              checked={step.completed}
+                              onCheckedChange={() => toggleStep(protocol.id, step.id)}
+                              data-testid={`checkbox-step-${step.id}`}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`text-sm ${step.completed ? "line-through text-muted-foreground" : ""}`}
+                              >
+                                {step.text}
+                              </p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              data-testid={`button-upload-${step.id}`}
+                            >
+                              <Upload className="h-4 w-4 mr-2" />
+                              Upload Evidence
+                            </Button>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </AccordionContent>
+                  </Card>
+                </AccordionItem>
+              );
+            })}
+          </Accordion>
 
-      <Button 
-        className="w-full font-semibold shadow-sm" 
-        style={{
-          backgroundColor: '#0047AB',
-          borderRadius: '8px',
-          padding: '0.6rem 1.2rem',
-        }}
-        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
-        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
-        onClick={() => {
-          localStorage.setItem('asrbStatus', 'Submitted for Review');
-          localStorage.setItem('asrbTimestamp', new Date().toISOString());
-          toast({
-            title: "ASRB Review Submission",
-            description: "ASRB Review submission recorded successfully.",
-          });
-        }}
-        data-testid="button-submit-for-review"
-      >
-        Submit for ASRB Review
-      </Button>
+          <Button 
+            className="w-full" 
+            onClick={() => submitForReviewMutation.mutate()}
+            disabled={submitForReviewMutation.isPending}
+            data-testid="button-submit-for-review"
+          >
+            {submitForReviewMutation.isPending ? "Submitting..." : "Submit for ASRB Review"}
+          </Button>
+        </>
+      )}
     </div>
   );
 }

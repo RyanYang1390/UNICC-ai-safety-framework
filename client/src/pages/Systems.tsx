@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -9,75 +10,68 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import SystemCard from "@/components/SystemCard";
-import { Plus, Search } from "lucide-react";
-
-const mockSystems = [
-  {
-    id: "sys-001",
-    name: "Refugee Aid Distribution AI",
-    description: "Machine learning system for optimizing humanitarian aid distribution in refugee camps based on demographic and needs assessment data.",
-    agencyName: "UNHCR",
-    status: "pending-review" as const,
-    riskTier: "tier-3" as const,
-    owner: "Maria Santos",
-    updatedAt: "2 hours ago",
-  },
-  {
-    id: "sys-002",
-    name: "Climate Impact Predictor",
-    description: "Predictive analytics tool for modeling climate change impacts on vulnerable regions and populations.",
-    agencyName: "UNEP",
-    status: "approved" as const,
-    riskTier: "tier-2" as const,
-    owner: "Dr. Chen Wei",
-    updatedAt: "1 day ago",
-  },
-  {
-    id: "sys-003",
-    name: "Document Translation Bot",
-    description: "Internal NLP system for translating administrative documents between UN official languages with context awareness.",
-    agencyName: "UNICC",
-    status: "deployed" as const,
-    riskTier: "tier-1" as const,
-    owner: "Ahmed Hassan",
-    updatedAt: "3 days ago",
-  },
-  {
-    id: "sys-004",
-    name: "Peacekeeping Resource Allocator",
-    description: "AI system for resource allocation and logistics optimization in peacekeeping operations across multiple regions.",
-    agencyName: "DPKO",
-    status: "in-testing" as const,
-    riskTier: "tier-3" as const,
-    owner: "Colonel James Wu",
-    updatedAt: "5 hours ago",
-  },
-  {
-    id: "sys-005",
-    name: "Child Protection Risk Analyzer",
-    description: "Predictive model for identifying high-risk areas for child rights violations based on socioeconomic indicators.",
-    agencyName: "UNICEF",
-    status: "approved" as const,
-    riskTier: "tier-3" as const,
-    owner: "Dr. Sarah Johnson",
-    updatedAt: "2 days ago",
-  },
-  {
-    id: "sys-006",
-    name: "Disinformation Detection System",
-    description: "NLP model for detecting and flagging potential disinformation in social media during humanitarian crises.",
-    agencyName: "DGC",
-    status: "draft" as const,
-    riskTier: "tier-3" as const,
-    owner: "Dr. Amira Osman",
-    updatedAt: "1 day ago",
-  },
-];
+import SystemRegistrationDialog from "@/components/SystemRegistrationDialog";
+import { Search } from "lucide-react";
+import { systemsApi } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { InsertAISystem } from "@shared/schema";
 
 export default function Systems() {
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
+
+  const { data: systems = [], isLoading } = useQuery({
+    queryKey: ["/api/systems"],
+    queryFn: systemsApi.getAll,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: InsertAISystem) => systemsApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/systems"] });
+      toast({
+        title: "System Registered",
+        description: "AI system has been successfully registered.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Registration Failed",
+        description: "Failed to register AI system. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => systemsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/systems"] });
+      toast({
+        title: "System Deleted",
+        description: "AI system has been successfully deleted.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Deletion Failed",
+        description: "Failed to delete AI system. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const filteredSystems = systems.filter((system) => {
+    const matchesSearch = system.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      system.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      system.agencyName.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === "all" || system.status === statusFilter;
+    const matchesTier = tierFilter === "all" || system.riskTier === tierFilter;
+    return matchesSearch && matchesStatus && matchesTier;
+  });
 
   return (
     <div className="space-y-6">
@@ -88,10 +82,10 @@ export default function Systems() {
             Manage and monitor all registered AI systems
           </p>
         </div>
-        <Button data-testid="button-register-new">
-          <Plus className="h-4 w-4 mr-2" />
-          Register New System
-        </Button>
+        <SystemRegistrationDialog
+          onSubmit={(data) => createMutation.mutate(data)}
+          isLoading={createMutation.isPending}
+        />
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4">
@@ -133,17 +127,42 @@ export default function Systems() {
         </Select>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {mockSystems.map((system) => (
-          <SystemCard
-            key={system.id}
-            {...system}
-            onView={() => console.log('View system:', system.id)}
-            onEdit={() => console.log('Edit system:', system.id)}
-            onDelete={() => console.log('Delete system:', system.id)}
-          />
-        ))}
-      </div>
+      {isLoading ? (
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Loading systems...</p>
+        </div>
+      ) : filteredSystems.length === 0 ? (
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">
+            {systems.length === 0
+              ? "No AI systems registered yet. Register your first system to get started."
+              : "No systems match your filters."}
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredSystems.map((system) => (
+            <SystemCard
+              key={system.id}
+              id={system.id}
+              name={system.name}
+              description={system.description}
+              agencyName={system.agencyName}
+              status={system.status as any}
+              riskTier={system.riskTier as any}
+              owner={system.owner}
+              updatedAt={new Date(system.updatedAt).toLocaleDateString()}
+              onView={() => console.log('View system:', system.id)}
+              onEdit={() => console.log('Edit system:', system.id)}
+              onDelete={() => {
+                if (confirm(`Are you sure you want to delete "${system.name}"?`)) {
+                  deleteMutation.mutate(system.id);
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
