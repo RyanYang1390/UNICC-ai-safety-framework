@@ -11,6 +11,8 @@ import Systems from "@/pages/Systems";
 import RiskAssessment from "@/pages/RiskAssessment";
 import Testing from "@/pages/Testing";
 import ASRB from "@/pages/ASRB";
+import Settings from "@/pages/Settings";
+import Help from "@/pages/Help";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -21,6 +23,8 @@ function Router() {
       <Route path="/risk-assessment" component={RiskAssessment} />
       <Route path="/testing" component={Testing} />
       <Route path="/asrb" component={ASRB} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/help" component={Help} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "./ui/button";
+import EnhancedSystemRegistrationDialog from "./EnhancedSystemRegistrationDialog";
 
 const mainItems = [
   {
@@ -66,6 +68,7 @@ const secondaryItems = [
 
 export default function AppSidebar() {
   const [location] = useLocation();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   return (
     <Sidebar>
@@ -83,7 +86,12 @@ export default function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <div className="px-2 py-2">
-            <Button className="w-full" size="sm" data-testid="button-register-system">
+            <Button 
+              className="w-full" 
+              size="sm" 
+              onClick={() => setDialogOpen(true)}
+              data-testid="button-register-system"
+            >
               <Plus className="h-4 w-4 mr-2" />
               Register AI System
             </Button>
@@ -130,6 +138,10 @@ export default function AppSidebar() {
           <div className="mt-1">ISO 42001 Compliant</div>
         </div>
       </SidebarFooter>
+      <EnhancedSystemRegistrationDialog 
+        open={dialogOpen} 
+        onOpenChange={setDialogOpen} 
+      />
     </Sidebar>
   );
 }

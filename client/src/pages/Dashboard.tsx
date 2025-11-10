@@ -1,14 +1,20 @@
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import MetricCard from "@/components/MetricCard";
 import SystemCard from "@/components/SystemCard";
-import { BarChart3, AlertCircle, ShieldX, FileText } from "lucide-react";
+import { BarChart3, AlertCircle, ShieldX, FileText, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RiskBadge from "@/components/RiskBadge";
 import { dashboardApi, systemsApi } from "@/lib/api";
 import { Link } from "wouter";
+import { queryClient } from "@/lib/queryClient";
+import AutomatedAuditDialog from "@/components/AutomatedAuditDialog";
 
 export default function Dashboard() {
+  const [auditDialogOpen, setAuditDialogOpen] = useState(false);
+  const [hasLocalSystems, setHasLocalSystems] = useState(false);
+
   const { data: metrics } = useQuery({
     queryKey: ["/api/dashboard/metrics"],
     queryFn: dashboardApi.getMetrics,
@@ -18,6 +24,24 @@ export default function Dashboard() {
     queryKey: ["/api/systems"],
     queryFn: systemsApi.getAll,
   });
+
+  useEffect(() => {
+    const checkLocalStorage = () => {
+      const localSystems = JSON.parse(localStorage.getItem("aiSystems") || "[]");
+      setHasLocalSystems(localSystems.length > 0);
+    };
+
+    checkLocalStorage();
+
+    const handleSystemRegistered = () => {
+      checkLocalStorage();
+      queryClient.invalidateQueries({ queryKey: ["/api/systems"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/metrics"] });
+    };
+
+    window.addEventListener("aiSystemRegistered", handleSystemRegistered);
+    return () => window.removeEventListener("aiSystemRegistered", handleSystemRegistered);
+  }, []);
 
   const tier1Count = systems.filter(s => s.riskTier === 'tier-1').length;
   const tier2Count = systems.filter(s => s.riskTier === 'tier-2').length;
@@ -33,6 +57,8 @@ export default function Dashboard() {
   const needsAttention = systems
     .filter(s => s.status === 'pending-review' || s.status === 'draft' && s.riskTier === 'tier-3')
     .slice(0, 3);
+
+  const showAuditCard = systems.length > 0 || hasLocalSystems;
 
   return (
     <div className="space-y-6">
@@ -69,6 +95,40 @@ export default function Dashboard() {
           description="Prohibited systems"
         />
       </div>
+
+      {showAuditCard && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Play className="h-5 w-5 text-primary" />
+              Automated Compliance Audit
+            </CardTitle>
+            <CardDescription>
+              Run comprehensive AI safety and compliance checks on your registered systems
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">
+                  Validate NIST AI RMF controls, data governance, bias metrics, and compliance documentation
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Estimated time: 6-8 seconds
+                </p>
+              </div>
+              <Button 
+                size="lg" 
+                onClick={() => setAuditDialogOpen(true)}
+                data-testid="button-launch-audit"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                Launch Audit
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -167,6 +227,11 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      <AutomatedAuditDialog 
+        open={auditDialogOpen} 
+        onOpenChange={setAuditDialogOpen} 
+      />
     </div>
   );
 }
