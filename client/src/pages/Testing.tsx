@@ -17,6 +17,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, Circle, Upload, FileText } from "lucide-react";
 
 const testingProtocols = [
@@ -67,6 +68,7 @@ const testingProtocols = [
 ];
 
 export default function Testing() {
+  const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string>("");
   const [protocols, setProtocols] = useState(testingProtocols);
 
@@ -216,15 +218,27 @@ export default function Testing() {
         })}
       </Accordion>
 
-      <div className="flex gap-4">
-        <Button variant="outline" className="flex-1" data-testid="button-export-report">
-          <FileText className="h-4 w-4 mr-2" />
-          Export Report
-        </Button>
-        <Button className="flex-1" data-testid="button-submit-for-review">
-          Submit for Review
-        </Button>
-      </div>
+      <Button 
+        className="w-full font-semibold shadow-sm" 
+        style={{
+          backgroundColor: '#0047AB',
+          borderRadius: '8px',
+          padding: '0.6rem 1.2rem',
+        }}
+        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
+        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
+        onClick={() => {
+          localStorage.setItem('asrbStatus', 'Submitted for Review');
+          localStorage.setItem('asrbTimestamp', new Date().toISOString());
+          toast({
+            title: "ASRB Review Submission",
+            description: "ASRB Review submission recorded successfully.",
+          });
+        }}
+        data-testid="button-submit-for-review"
+      >
+        Submit for ASRB Review
+      </Button>
     </div>
   );
 }

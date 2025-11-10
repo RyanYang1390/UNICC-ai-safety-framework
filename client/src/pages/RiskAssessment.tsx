@@ -332,10 +332,28 @@ export default function RiskAssessment() {
           </Card>
 
           <div className="flex gap-4">
-            <Button variant="outline" className="flex-1" data-testid="button-save-draft">
+            <Button 
+              variant="outline" 
+              className="flex-1 font-semibold" 
+              style={{
+                borderRadius: '8px',
+                padding: '0.6rem 1.2rem',
+              }}
+              data-testid="button-save-draft"
+            >
               Save Draft
             </Button>
-            <Button className="flex-1" data-testid="button-submit-assessment">
+            <Button 
+              className="flex-1 font-semibold shadow-sm" 
+              style={{
+                backgroundColor: '#0047AB',
+                borderRadius: '8px',
+                padding: '0.6rem 1.2rem',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#003C91'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
+              data-testid="button-submit-assessment"
+            >
               Submit Assessment
             </Button>
           </div>
@@ -409,12 +427,12 @@ export default function RiskAssessment() {
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-2">
               <CardTitle className="mb-3">Generate Report</CardTitle>
             </CardHeader>
             <CardContent>
               <Button 
-                className="w-full mt-2 font-semibold shadow-sm" 
+                className="w-full mt-3 font-semibold shadow-sm" 
                 style={{
                   backgroundColor: '#0047AB',
                   borderRadius: '8px',
@@ -424,7 +442,7 @@ export default function RiskAssessment() {
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0047AB'}
                 data-testid="button-generate-report"
               >
-                Export {getReportTitle()}
+                Generate
               </Button>
               <p className="text-sm text-muted-foreground mt-3" style={{ fontSize: '0.875rem' }}>
                 Includes framework selection, tier classification, compliance results, and ASRB
