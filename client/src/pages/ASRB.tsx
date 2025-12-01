@@ -22,6 +22,13 @@ import { asrbApi, systemsApi } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+/**
+ * ASRB Review Dashboard
+ * 
+ * AI Safety Review Board - Governance and approval workflows.
+ * Reviewers can approve or reject systems pending review.
+ * Review decisions are saved to localStorage and API.
+ */
 export default function ASRB() {
   const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string | null>(null);
@@ -50,8 +57,24 @@ export default function ASRB() {
     queryFn: asrbApi.getReviewStats,
   });
 
+  // Save ASRB review decision to localStorage
   const reviewMutation = useMutation({
     mutationFn: async ({ systemId, decision }: { systemId: string; decision: string }) => {
+      const reviewData = {
+        systemId,
+        reviewerName: reviewerName || "Anonymous Reviewer",
+        decision,
+        comments: reviewComment,
+        timestamp: new Date().toISOString(),
+      };
+      
+      // Save to localStorage
+      localStorage.setItem('asrbStatus', decision === 'approved' ? 'Approved' : 'Rejected');
+      localStorage.setItem('asrbDecision', decision);
+      if (reviewComment) {
+        localStorage.setItem('asrbComments', reviewComment);
+      }
+      
       return asrbApi.createReview({
         systemId,
         reviewerName: reviewerName || "Anonymous Reviewer",

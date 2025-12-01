@@ -20,6 +20,8 @@ import {
   Plus,
   Settings,
   HelpCircle,
+  Upload,
+  Activity,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "./ui/button";
@@ -50,6 +52,16 @@ const mainItems = [
     title: "ASRB Review",
     url: "/asrb",
     icon: BarChart3,
+  },
+  {
+    title: "Documentation",
+    url: "/documentation",
+    icon: Upload,
+  },
+  {
+    title: "Monitoring",
+    url: "/monitoring",
+    icon: Activity,
   },
 ];
 

@@ -28,7 +28,7 @@ const tierConfig = {
     className: "bg-red-600 text-white border-red-700 dark:bg-red-700",
   },
   "tier-4": {
-    label: "Tier 4 – Prohibited",
+    label: "Tier 4 – Prohibited (Unacceptable Risk)",
     shortLabel: "Tier 4",
     icon: ShieldX,
     className: "bg-red-900 text-white border-red-950 dark:bg-red-950",

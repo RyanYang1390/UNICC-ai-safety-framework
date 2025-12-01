@@ -80,6 +80,14 @@ const defaultProtocols: Omit<Protocol, 'id' | 'status'>[] = [
   },
 ];
 
+/**
+ * Testing Protocols Page
+ * 
+ * Executes NIST AI RMF testing protocols (Govern, Map, Measure, Manage).
+ * Users can complete protocol steps and submit for ASRB review.
+ * 
+ * Step 5: Submit for ASRB Review - Replaces "Export Report" button
+ */
 export default function Testing() {
   const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string>("");
@@ -141,6 +149,7 @@ export default function Testing() {
     },
   });
 
+  // Step 5: Submit for ASRB Review - Save status to localStorage
   const submitForReviewMutation = useMutation({
     mutationFn: async () => {
       await systemsApi.update(selectedSystem, { status: 'pending-review' });

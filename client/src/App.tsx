@@ -11,6 +11,8 @@ import Systems from "@/pages/Systems";
 import RiskAssessment from "@/pages/RiskAssessment";
 import Testing from "@/pages/Testing";
 import ASRB from "@/pages/ASRB";
+import Documentation from "@/pages/Documentation";
+import Monitoring from "@/pages/Monitoring";
 import Settings from "@/pages/Settings";
 import Help from "@/pages/Help";
 import NotFound from "@/pages/not-found";
@@ -23,6 +25,8 @@ function Router() {
       <Route path="/risk-assessment" component={RiskAssessment} />
       <Route path="/testing" component={Testing} />
       <Route path="/asrb" component={ASRB} />
+      <Route path="/documentation" component={Documentation} />
+      <Route path="/monitoring" component={Monitoring} />
       <Route path="/settings" component={Settings} />
       <Route path="/help" component={Help} />
       <Route component={NotFound} />

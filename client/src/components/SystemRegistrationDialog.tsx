@@ -150,7 +150,7 @@ export default function SystemRegistrationDialog({ onSubmit, isLoading }: System
                     <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
                     <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
                     <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
-                    <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
+                    <SelectItem value="tier-4">Tier 4 – Prohibited (Unacceptable Risk)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

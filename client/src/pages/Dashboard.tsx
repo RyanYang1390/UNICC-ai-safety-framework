@@ -6,14 +6,23 @@ import SystemCard from "@/components/SystemCard";
 import { BarChart3, AlertCircle, ShieldX, FileText, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RiskBadge from "@/components/RiskBadge";
+import FrameworkSelection from "@/components/FrameworkSelection";
 import { dashboardApi, systemsApi } from "@/lib/api";
 import { Link } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import AutomatedAuditDialog from "@/components/AutomatedAuditDialog";
+import type { Framework } from "@shared/schema";
 
+/**
+ * Dashboard Page
+ * 
+ * Overview of AI safety testing and compliance status.
+ * Displays metrics, risk tier distribution, and provides access to automated audit.
+ */
 export default function Dashboard() {
   const [auditDialogOpen, setAuditDialogOpen] = useState(false);
   const [hasLocalSystems, setHasLocalSystems] = useState(false);
+  const [framework, setFramework] = useState<Framework>("un-framework");
 
   const { data: metrics } = useQuery({
     queryKey: ["/api/dashboard/metrics"],
@@ -68,6 +77,9 @@ export default function Dashboard() {
           Overview of AI safety testing and compliance status
         </p>
       </div>
+
+      {/* Step 0: Framework Selection */}
+      <FrameworkSelection onFrameworkSelected={setFramework} />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
@@ -161,7 +173,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <RiskBadge riskTier="tier-4" showLabel={false} />
-                <span className="text-sm font-medium">Tier 4 – Prohibited</span>
+                <span className="text-sm font-medium">Tier 4 – Prohibited (Unacceptable Risk)</span>
               </div>
               <span className="text-sm text-muted-foreground">{tier4Count} systems ({tier4Percent}%)</span>
             </div>

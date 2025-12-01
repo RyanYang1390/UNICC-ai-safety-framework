@@ -2,8 +2,6 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import RiskBadge from "@/components/RiskBadge";
-import ComplianceIndicator from "@/components/ComplianceIndicator";
 import {
   Select,
   SelectContent,
@@ -11,6 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import RiskBadge from "@/components/RiskBadge";
+import ComplianceIndicator from "@/components/ComplianceIndicator";
 import {
   Table,
   TableBody,
@@ -23,6 +23,8 @@ import { Scale, Eye, Lock, Cpu, UserCheck, FileCheck, ShieldCheck } from "lucide
 import { systemsApi, riskAssessmentsApi } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { generateReport } from "@/lib/reportGenerator";
+import RiskClassification from "@/components/RiskClassification";
 import type { Framework, ComplianceStatus, RiskTier, SafetyPrinciple } from "@shared/schema";
 
 interface LocalSafetyPrinciple extends SafetyPrinciple {
@@ -164,6 +166,17 @@ const nistAIRMFPhases: LocalSafetyPrinciple[] = [
   },
 ];
 
+/**
+ * Risk Assessment Page
+ * 
+ * Implements the UN AI Safety Testing Framework workflow:
+ * 1. Framework Selection (UN/EU/NIST)
+ * 2. Risk Tier Classification (Tier 1-4)
+ * 3. Compliance Assessment (Pass/Review/Fail)
+ * 4. Report Generation (Framework-specific)
+ * 
+ * All user selections are persisted to localStorage for restoration.
+ */
 export default function RiskAssessment() {
   const { toast } = useToast();
   const [selectedSystem, setSelectedSystem] = useState<string>("");
@@ -182,10 +195,29 @@ export default function RiskAssessment() {
     enabled: !!selectedSystem,
   });
 
+  // Load persisted data from localStorage on mount
+  useEffect(() => {
+    const savedFramework = localStorage.getItem("frameworkChoice") as Framework | null;
+    const savedRiskTier = localStorage.getItem("riskTier") as RiskTier | null;
+    const savedComplianceResults = localStorage.getItem("complianceResults");
+
+    if (savedFramework) {
+      setFramework(savedFramework);
+    }
+    if (savedRiskTier) {
+      setRiskTier(savedRiskTier);
+    }
+  }, []);
+
+  // Load assessment data when system is selected
   useEffect(() => {
     if (existingAssessment) {
       setFramework(existingAssessment.framework as Framework);
       setRiskTier(existingAssessment.riskTier as RiskTier);
+      
+      // Save to localStorage
+      localStorage.setItem("frameworkChoice", existingAssessment.framework);
+      localStorage.setItem("riskTier", existingAssessment.riskTier);
       
       const basePrinciples = 
         existingAssessment.framework === "un-framework" ? unFrameworkPrinciples :
@@ -198,12 +230,21 @@ export default function RiskAssessment() {
       });
       
       setPrinciples(mergedPrinciples);
+      
+      // Save compliance results
+      localStorage.setItem("complianceResults", JSON.stringify(mergedPrinciples.map(({ icon, ...p }) => p)));
     }
   }, [existingAssessment]);
 
+  // Step 3: Save Assessment - Persist to localStorage and API
   const saveMutation = useMutation({
     mutationFn: async () => {
       const principlesData = principles.map(({ icon, ...p }) => p);
+      
+      // Save to localStorage
+      localStorage.setItem("frameworkChoice", framework);
+      localStorage.setItem("riskTier", riskTier);
+      localStorage.setItem("complianceResults", JSON.stringify(principlesData));
       
       if (existingAssessment) {
         return riskAssessmentsApi.update(selectedSystem, {
@@ -236,8 +277,11 @@ export default function RiskAssessment() {
     },
   });
 
+  // Step 1: Framework Selection - Save to localStorage
   const handleFrameworkChange = (value: Framework) => {
     setFramework(value);
+    localStorage.setItem("frameworkChoice", value);
+    
     if (value === "un-framework") {
       setPrinciples(unFrameworkPrinciples);
     } else if (value === "eu-ai-act") {
@@ -259,6 +303,53 @@ export default function RiskAssessment() {
         return p;
       })
     );
+    
+    // Save compliance results to localStorage
+    const complianceResults = principles.map(({ icon, ...p }) => p);
+    localStorage.setItem("complianceResults", JSON.stringify(complianceResults));
+  };
+
+  // Step 4: Report Generation - Generate framework-specific report
+  const handleGenerateReport = () => {
+    if (!selectedSystem) {
+      toast({
+        title: "No System Selected",
+        description: "Please select an AI system before generating a report.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const system = systems.find((s) => s.id === selectedSystem);
+    const asrbStatus = localStorage.getItem("asrbStatus") || system?.status || "Not Submitted";
+    const asrbDecision = system?.status === "approved" ? "Approved" : 
+                        system?.status === "rejected" ? "Rejected" : 
+                        system?.status === "pending-review" ? "Pending Review" : undefined;
+    const asrbComments = localStorage.getItem("asrbComments") || undefined;
+
+    // Save current state to localStorage
+    localStorage.setItem("frameworkChoice", framework);
+    localStorage.setItem("riskTier", riskTier);
+    localStorage.setItem("complianceResults", JSON.stringify(principles.map(({ icon, ...p }) => p)));
+    localStorage.setItem("asrbStatus", asrbStatus);
+
+    // Generate report
+    generateReport({
+      framework,
+      riskTier,
+      principles: principles.map(({ icon, ...p }) => p),
+      systemName: system?.name,
+      agencyName: system?.agencyName,
+      asrbStatus,
+      asrbDecision,
+      asrbComments,
+      reportGeneratedAt: new Date().toISOString(),
+    });
+
+    toast({
+      title: "Report Generated",
+      description: "Your compliance report has been generated and downloaded.",
+    });
   };
 
   return (
@@ -410,47 +501,14 @@ export default function RiskAssessment() {
             </div>
 
             <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Risk Tier Classification</CardTitle>
-                  <CardDescription>
-                    Based on Domain of Application × Critical Capability Level
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">Assigned Tier</label>
-                    <Select value={riskTier} onValueChange={(v) => setRiskTier(v as RiskTier)}>
-                      <SelectTrigger data-testid="select-tier">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
-                        <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
-                        <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
-                        <SelectItem value="tier-4">Tier 4 – Prohibited</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex justify-center py-4">
-                    <RiskBadge riskTier={riskTier} />
-                  </div>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Framework:</span>
-                      <span className="font-medium">
-                        {framework === "un-framework" && "UN Framework"}
-                        {framework === "eu-ai-act" && "EU AI Act"}
-                        {framework === "nist-ai-rmf" && "NIST AI RMF"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Compliance Standard:</span>
-                      <span className="font-medium">ISO 42001</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <RiskClassification
+                framework={framework}
+                onTierChange={(tier) => {
+                  setRiskTier(tier);
+                  localStorage.setItem("riskTier", tier);
+                }}
+                initialTier={riskTier}
+              />
 
               <Card>
                 <CardHeader>
@@ -470,7 +528,7 @@ export default function RiskAssessment() {
                     <p>Requires Core + Adversarial Resilience Testing and full ASRB approval.</p>
                   </div>
                   <div>
-                    <strong className="text-foreground">Tier 4 (Prohibited):</strong>
+                    <strong className="text-foreground">Tier 4 – Prohibited (Unacceptable Risk):</strong>
                     <p>Development or deployment PROHIBITED. Unacceptable risk.</p>
                   </div>
                 </CardContent>
@@ -480,15 +538,16 @@ export default function RiskAssessment() {
                 <CardHeader className="pb-2">
                   <CardTitle className="mb-3">Generate Report</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-3">
                   <Button 
-                    className="w-full mt-3" 
+                    className="w-full" 
                     data-testid="button-generate-report"
                     disabled={!selectedSystem}
+                    onClick={handleGenerateReport}
                   >
                     Generate
                   </Button>
-                  <p className="text-sm text-muted-foreground mt-3">
+                  <p className="text-sm text-muted-foreground">
                     Includes framework selection, tier classification, compliance results, and ASRB
                     approval status
                   </p>

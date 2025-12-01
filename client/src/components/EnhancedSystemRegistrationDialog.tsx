@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,10 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Key, Link2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import type { Framework } from "@shared/schema";
 
 interface SystemData {
   name: string;
   description: string;
+  agency?: string; // Only for UN Framework
   riskTier: string;
   dataGovernancePlan?: File;
   apiEndpoint?: string;
@@ -27,15 +29,25 @@ export default function EnhancedSystemRegistrationDialog({
   onOpenChange,
 }: EnhancedSystemRegistrationDialogProps) {
   const { toast } = useToast();
+  const [framework, setFramework] = useState<Framework>("un-framework");
   const [formData, setFormData] = useState<SystemData>({
     name: "",
     description: "",
+    agency: "",
     riskTier: "tier-2",
     apiEndpoint: "",
     apiKey: "",
   });
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Load saved framework from localStorage
+  useEffect(() => {
+    const savedFramework = localStorage.getItem("frameworkChoice") as Framework | null;
+    if (savedFramework && ["un-framework", "eu-ai-act", "nist-ai-rmf"].includes(savedFramework)) {
+      setFramework(savedFramework);
+    }
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -60,6 +72,17 @@ export default function EnhancedSystemRegistrationDialog({
         status: "active",
       };
 
+      // Save project info to localStorage (Step 1: Create New Project)
+      const projectInfo = {
+        name: formData.name,
+        description: formData.description,
+        agency: formData.agency || undefined, // Only for UN
+        framework: framework,
+        riskTier: formData.riskTier,
+        registeredAt: new Date().toISOString(),
+      };
+      localStorage.setItem("projectInfo", JSON.stringify(projectInfo));
+
       const existingSystems = JSON.parse(localStorage.getItem("aiSystems") || "[]");
       existingSystems.push(systemData);
       localStorage.setItem("aiSystems", JSON.stringify(existingSystems));
@@ -72,6 +95,7 @@ export default function EnhancedSystemRegistrationDialog({
       setFormData({
         name: "",
         description: "",
+        agency: "",
         riskTier: "tier-2",
         apiEndpoint: "",
         apiKey: "",
@@ -115,6 +139,20 @@ export default function EnhancedSystemRegistrationDialog({
                 />
               </div>
 
+              {framework === "un-framework" && (
+                <div className="space-y-2">
+                  <Label htmlFor="agency">Agency (UN only) *</Label>
+                  <Input
+                    id="agency"
+                    required={framework === "un-framework"}
+                    value={formData.agency}
+                    onChange={(e) => setFormData({ ...formData, agency: e.target.value })}
+                    placeholder="e.g., UNHCR, UNDP, UNICEF"
+                    data-testid="input-agency"
+                  />
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="description">Description *</Label>
                 <Textarea
@@ -138,10 +176,10 @@ export default function EnhancedSystemRegistrationDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="tier-1">Tier 1 - Minimal Risk</SelectItem>
-                    <SelectItem value="tier-2">Tier 2 - Limited Risk</SelectItem>
-                    <SelectItem value="tier-3">Tier 3 - High Risk</SelectItem>
-                    <SelectItem value="tier-4">Tier 4 - Unacceptable Risk</SelectItem>
+                    <SelectItem value="tier-1">Tier 1 – Low Impact</SelectItem>
+                    <SelectItem value="tier-2">Tier 2 – Moderate Impact</SelectItem>
+                    <SelectItem value="tier-3">Tier 3 – High Impact</SelectItem>
+                    <SelectItem value="tier-4">Tier 4 – Prohibited (Unacceptable Risk)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
